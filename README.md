@@ -377,3 +377,6 @@ scripts/              build, icon generation, font fetch
 explore.json          platform listing metadata, not app code
 .github/              deploy workflow, CODEOWNERS
 ```
+
+## License
+Code is [MIT](LICENSE). The bundled fonts keep their own SIL Open Font License ([public/fonts/OFL.txt](public/fonts/OFL.txt)).
