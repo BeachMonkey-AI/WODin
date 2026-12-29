@@ -28,7 +28,7 @@ import {
 // Replaced by scripts/build.mjs with the same content hash the service worker
 // caches under. Shown in the library so "is this thing even updated?" is a
 // question you can answer by looking, rather than by guessing.
-const BUILD = '4fbc3aab';
+const BUILD = '3b61d068';
 const REPO = 'https://github.com/BeachMonkey-AI/WODin';
 
 // Index 0 = RPE 1. Both RPE dropdowns list 10 down to 1 — the top of the
@@ -1124,6 +1124,11 @@ function bind() {
       save(); renderWorkout();
       return;
     }
+
+    // Every tick below ends in renderWorkout(), which rebuilds #app and removes
+    // the focused checkbox; Chromium then scrolls the page to the top. Dropping
+    // focus first keeps the athlete where they were.
+    if (e.target && e.target.type === 'checkbox' && typeof e.target.blur === 'function') e.target.blur();
 
     const ds = e.target.dataset || {};
     if (ds.roundCheck || ds.mvCheck) return onRoundTick(ds.roundCheck, ds.mvCheck, e.target.checked);
