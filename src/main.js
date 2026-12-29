@@ -1125,6 +1125,11 @@ function bind() {
       return;
     }
 
+    // Every tick below ends in renderWorkout(), which rebuilds #app and removes
+    // the focused checkbox; Chromium then scrolls the page to the top. Dropping
+    // focus first keeps the athlete where they were.
+    if (e.target && e.target.type === 'checkbox' && typeof e.target.blur === 'function') e.target.blur();
+
     const ds = e.target.dataset || {};
     if (ds.roundCheck || ds.mvCheck) return onRoundTick(ds.roundCheck, ds.mvCheck, e.target.checked);
 
