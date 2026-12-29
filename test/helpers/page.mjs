@@ -54,9 +54,10 @@ export async function openPage(wod, { storage = new Map() } = {}) {
   return {
     storage,
     html: () => app.innerHTML,
-    /** A checkbox change, as the page's change delegate sees it. */
-    tick(data, checked) {
-      fire(app, 'change', { id: '', value: '', checked, dataset: data, classList: { toggle() {} } });
+    /** A checkbox change, as the page's change delegate sees it. `extra` adds
+     *  to the target (e.g. `type` and a recording `blur`). */
+    tick(data, checked, extra = {}) {
+      fire(app, 'change', { id: '', value: '', checked, dataset: data, classList: { toggle() {} }, ...extra });
     },
     /** Opens the submit sheet and returns the digest it shows. */
     digest() {
