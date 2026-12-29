@@ -356,7 +356,8 @@ either location with no base-path parameter.
 ```
 AGENT.md              the protocol, written for an agent to read
 spec.md               the model and the why
-CLAUDE.md             maintainers' non-obvious rules
+AGENTS.md             maintainers' non-obvious rules, for any coding agent
+CLAUDE.md             one-line pointer to AGENTS.md for Claude Code
 schema/               wod + result JSON Schemas
 examples/             a real workout, two contrasting athletes, the smallest valid plan,
                       format-test.json - every format shape on one page - and a
@@ -377,3 +378,6 @@ scripts/              build, icon generation, font fetch
 explore.json          platform listing metadata, not app code
 .github/              deploy workflow, CODEOWNERS
 ```
+
+## License
+Code is [MIT](LICENSE). The bundled fonts keep their own SIL Open Font License ([public/fonts/OFL.txt](public/fonts/OFL.txt)).

@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Hand a structured workout to a human, get back what they actually did. An agent-agnostic protocol plus a phone-first logging PWA.",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=21"
