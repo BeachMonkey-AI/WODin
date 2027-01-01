@@ -153,6 +153,15 @@ To *drive* WODin (write a workout, read a result), read [`AGENT.md`](AGENT.md) i
   same result shape as the default display. It is not `display: "rounds"`, whose rounds
   have no movements. It's rejected on amrap and with `display` rounds/checklist or `layout`
   (validate fails, page draws default rounds), and it always draws the cues-once list.
+- **`roundDisplay: "list"` is "line" with a header + bullets per round.** `isListDisplay` /
+  `listItemText` in format.js, `renderRoundList` in main.js. Same tick (`data-round-check`),
+  same state and result as "line", same conflicts, same cues-once list. Every round draws
+  its header (`Round n` / `n of N`, one tick at the right) and a `<ul class="round-items">`
+  of *that round's* expanded movements, all the time — nothing collapses, so changing
+  rounds (21-15-9, alternating emom, changed movements) each show their own doses. Unlike
+  "line" it is **allowed on amrap** (`isAmrapList`): `renderAmrap` draws the one template as
+  a read-only bullet list under "Each round", no ticks, and the amrap result is untouched.
+  Keep it that way; don't add per-round ticks to an amrap.
 - **A carry draws reps only when asked.** `carryAsksReps` means a `reps` key (null
   included) or `athleteFills: "reps"`, checked per exercise (any set) or per *expanded*
   round movement (so a round's `reps` counts). Without it the row is `k-carry no-reps`
@@ -168,7 +177,9 @@ To *drive* WODin (write a workout, read a result), read [`AGENT.md`](AGENT.md) i
   stacks and the grid is rebalanced to `1.2fr 9px .8fr 1fr`. Decided per exercise (any
   set) so rows stay aligned, per movement for rounds. Never drawn without a long unit.
 - **The cues-once list is plain lines.** `.cues-once .round.template .round-body` drops
-  the rail and indent; the AMRAP / display "rounds" templates keep theirs.
+  the rail and indent; the AMRAP / display "rounds" templates keep theirs. It has **no
+  "Cues" caption** (removed on purpose; the names and cues speak for themselves) — the
+  "Rounds" caption below it stays.
 - **Round movements are never written to `log`.** `log` stays sets-only (`"exId.setId"`) so
   the complete-not-sparse rule and `asPlanned` keep meaning what they mean. Exercises in a
   formatted section (Murph) still log their sets there as usual.

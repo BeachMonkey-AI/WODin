@@ -501,8 +501,6 @@ cues, so a line block always lists them once above the rounds, as `"cues": "once
 - **Warns:** a movement with `athleteFills` or a `loadBwMult` load. The line has no box for
   it, so a ticked round records that value as `null`.
 
-`"line"` is the only value. Leave the field out for the default.
-
 ```json
 {
   "id": "metcon", "name": "Metcon", "type": "conditioning",
@@ -515,13 +513,59 @@ cues, so a line block always lists them once above the rounds, as `"cues": "once
 }
 ```
 
+**A ticked header over a bullet list per round: `"roundDisplay": "list"`.** The same idea as
+`"line"`, easier to read when a round has several movements or the rounds change. Each round
+is a header, `ROUND 1  1 OF 3`, with **one** checkbox at the right, and under it a plain
+bullet list of that round's movements and doses:
+
+```
+ROUND 1  1 OF 3                                    [ ]
+  • Kettlebell thruster 16 kg × 21
+  • Ring row × 21
+```
+
+A weighted movement reads `<name> <load> <unit> × <reps>`, a reps-only one `<name> × <reps>`;
+time, cardio and carries read as their prescription (`Plank 0:45`, `Run 400 m`,
+`Farmer carry 70 lb/hand × 100 ft`) and a `sets` / `sides` dose as the dose
+(`Lunge × 5/side`, `Kettlebell swing 2 × 24 kg × 10`). In an alternating emom each bullet
+carries its `A` / `B` slot letter. Every round is shown this way all the time, ticked or not.
+There are no per-movement boxes or checkboxes. Each round's bullets come from **that round's**
+expanded values, so it works for identical rounds and for rounds that change: 21-15-9,
+`{ reps }` / `{ repeat }` entries, alternating emoms, derived emom / tabata, and rounds whose
+movements differ. Ticking and the result are **exactly** `"line"`'s (every movement done with
+its prescribed values; unticking undoes it), and the cues are listed once above the rounds.
+
+- **Valid:** everywhere `"line"` is, and also on an **`amrap`**. An amrap has no fixed
+  rounds, so there it draws its one template round as a single **read-only** bullet list
+  under `Each round`, with no checkboxes. Its caption, score box and result are unchanged.
+- **Fails, as for `"line"`:** no rounds, `"display": "rounds"` / `"checklist"`, or
+  `"layout": "flat"`. The same `athleteFills` / `loadBwMult` warning applies.
+
+`"line"` and `"list"` are the only values. Leave the field out for the default.
+
+```json
+{
+  "id": "metcon", "name": "Metcon", "type": "conditioning",
+  "format": { "type": "for_time", "capSec": 720, "score": "time" },
+  "roundDisplay": "list",
+  "rounds": [
+    { "reps": 21, "movements": [
+      { "movement": "Kettlebell thruster", "kind": "weight_reps", "load": 16, "loadUnit": "kg" },
+      { "movement": "Ring row", "kind": "reps", "cue": "Bodyweight. Body straight, pull to the ribs." }
+    ] },
+    { "reps": 15 },
+    { "reps": 9 }
+  ]
+}
+```
+
 **The check rule.** In the default display every movement has a checkbox, and so does every
 round. A round is done exactly when all its movements are: ticking the round ticks them all,
 ticking the last movement closes the round, and unticking any one reopens it. The result
 records both, and they always agree. A `"display": "rounds"` block has no movement
 checkboxes: its round checkbox is the only one, and the round's `done` is that tick alone.
-A `"roundDisplay": "line"` block has only the round checkbox too, but it ticks every movement,
-so the result is the same as the default display.
+A `"roundDisplay": "line"` or `"list"` block has only the round checkbox too, but it ticks
+every movement, so the result is the same as the default display.
 
 ### Scaling: `optional[]` and `modifiers[]`
 
@@ -585,9 +629,9 @@ and the block stopwatch behave as they always have. See
   field out for the default.
 - **`"cues": "once"` on a section.** In a rounds section (`intervals`, `emom`, `tabata`,
   `circuit`, `for_time`, with written or derived rounds), each movement's `tag` · `cue`
-  (plus its `loadBwMult` chip and `partition` hint) is drawn **once**, in a `Cues` list
-  above the rounds. The rounds then show only the name, dose, checkbox and inputs. Leave it
-  out and cues repeat in every round, as before. It doesn't change the result. An `amrap`
+  (plus its `loadBwMult` chip and `partition` hint) is drawn **once**, in a list of movement
+  names and cues above the rounds (no caption of its own). The rounds then show only the
+  name, dose, checkbox and inputs. Leave it out and cues repeat in every round, as before. It doesn't change the result. An `amrap`
   or `"display": "rounds"` block already draws each movement once, so there it changes
   nothing (validate warns). `"once"` is the only value.
 - **`rest` on a section or an exercise.** A rest *reference*: text
@@ -621,7 +665,7 @@ and the block stopwatch behave as they always have. See
   "format": { "type": "intervals", "style": "tabata", "rounds": 10, "workSec": 40, "restSec": 20, "score": "none" },
   "cue": "10 rounds, 40s on, 20s off, Tabata style.",
   "cues": "once",
-  "roundDisplay": "line",
+  "roundDisplay": "list",
   "rounds": [{ "movements": [
     { "movement": "Kettlebell swing", "kind": "weight_reps", "load": 24, "loadUnit": "kg",
       "reps": 12, "tag": "Hinge", "cue": "Snap the hips; bell floats to chest height." },
@@ -630,8 +674,9 @@ and the block stopwatch behave as they always have. See
 }
 ```
 
-Each round of that block draws as one line, `Round 1 · Kettlebell swing 24 kg × 12 · Burpee 8`,
-with the cues listed once above (see `roundDisplay` under Metcon rounds).
+Each round of that block draws as a `ROUND 1  1 OF 10` header with one checkbox over the
+bullets `Kettlebell swing 24 kg × 12` and `Burpee × 8`, with the cues listed once above (see
+`roundDisplay` under Metcon rounds).
 
 ```json
 { "movement": "Bulgarian split squat", "kind": "weight_reps", "sides": 2, "rest": 90,
@@ -681,7 +726,8 @@ Pick by the shape of the work, not its name. Every row is a section of
 | An accessory circuit, not a test | `circuit` + `rounds[]`, no `benchmark` | L · Circuit |
 | A warm-up or cool-down ticked off line by line | `circuit`, `"rounds": 1`, `"display": "checklist"`; `sets` / `sides` for the dose | `lower-b-warmup-checklist.json` |
 | A metcon shown as one Rx, ticked round by round | `for_time` + `rounds[]`, `"display": "rounds"`; section `cue` for your note | `metcon-rounds.json` |
-| Fixed rounds done as written, ticked one line per round (values logged from the Rx) | `"roundDisplay": "line"` on intervals / circuit / emom / tabata / for_time (not amrap) | `schema-features.json` |
+| Fixed rounds done as written, ticked one line per round (values logged from the Rx) | `"roundDisplay": "line"` on intervals / circuit / emom / tabata / for_time (not amrap) | — |
+| The same, each round a ticked header over a bullet list of its doses (rounds may change, e.g. 21-15-9) | `"roundDisplay": "list"` wherever `"line"` fits; on an amrap, one read-only bullet template | `schema-features.json` |
 | A one-round warm-up as a plain list; Tabata-style intervals with cues shown once; per-side, kg and per-hand sets; rest references | `"layout": "flat"`, `"cues": "once"`, `format.style`, exercise `sides`, set `loadUnit` / `loadPer`, `rest` | `schema-features.json` |
 **Exercises or rounds?** A list of movements each done for *sets* (or once, in order, like a
 chipper) is `exercises[]`. A short list of movements *repeated as passes* is `rounds[]`.

@@ -412,7 +412,9 @@ test('3 markup: the AMRAP and display "rounds" templates do not carry cues-once'
   const shown = JSON.parse(read('examples/metcon-rounds.json'));
   for (const plan of [wodOf(amrap), shown]) assert.equal(count((await openPage(plan)).html(), 'cues-once'), 0);
   const html = (await openPage(features)).html();
-  assert.match(html, /<div class="rounds cues-once">\s*<div class="rounds-cap">Cues<\/div>/);
+  // No "Cues" caption: the list opens straight on the movement names.
+  assert.match(html, /<div class="rounds cues-once">\s*<div class="round open template">/);
+  assert.equal(count(html, '<div class="rounds-cap">Cues</div>'), 0);
 });
 
 /* ── 4. roundDisplay "line" ─────────────────────────────────── */
@@ -495,7 +497,9 @@ test('4 render: one row per round, one checkbox, no boxes, text escaped, cues on
   assert.equal(count(html, 'data-round-toggle'), 0, 'nothing to expand');
   assert.match(html, /<span class="round-n">Round 1<\/span> · Slam &lt;ball&gt; &amp; &quot;co&quot; 20 lb × 6 · Ring row 8/);
   assert.doesNotMatch(html, /<ball>/);
-  assert.ok(html.indexOf('<div class="rounds-cap">Cues</div>') < html.indexOf('<div class="rounds rounds-line">'));
+  assert.equal(count(html, '<div class="rounds-cap">Cues</div>'), 0, 'no Cues caption');
+  assert.ok(html.indexOf('<div class="rounds cues-once">') >= 0);
+  assert.ok(html.indexOf('<div class="rounds cues-once">') < html.indexOf('<div class="rounds rounds-line">'));
   assert.equal(count(html, 'Slam hard.'), 1);
   // cues: "once" written as well draws exactly the same page.
   assert.equal((await openPage(wodOf(lineSec({ cues: 'once' })))).html(), (await openPage(wodOf(lineSec()))).html());
@@ -573,13 +577,17 @@ test('4 rest between rounds is kept for a for_time / circuit line block', async 
   assert.equal(count(html, '<div class="round-rest"><span>Rest 1:00</span></div>'), 2);
 });
 
-test('4 the example teaches it: schema-features conditioning is a line block, clean', async () => {
-  const s = sectionOf(features, 'conditioning');
-  assert.equal(s.roundDisplay, 'line');
+// The example now teaches "list" (test/round-list.test.mjs); "line" on the
+// same block still draws one row per round.
+test('4 schema-features conditioning as "line": clean, one row per round', async () => {
+  const plan = clone(features);
+  const s = plan.sections.find(x => x.id === 'conditioning');
+  assert.equal(s.roundDisplay, 'list');
+  s.roundDisplay = 'line';
   assert.equal(s.cues, 'once');
   assert.equal(s.format.style, 'tabata');
   assert.deepEqual(validateFormat(s), { problems: [], warnings: [] });
-  const html = (await openPage(features)).html();
+  const html = (await openPage(plan)).html();
   assert.match(html, /<span class="round-n">Round 10<\/span> · Kettlebell swing 24 kg × 12 · Burpee 8/);
 });
 
@@ -592,7 +600,7 @@ test('4 wodin validate: accepts "line", fails bad values and conflicts with thei
     const cases = [
       [p => { p.sections[2].roundDisplay = 'lines'; }, /roundDisplay: "lines" is not one of line/],
       [p => { p.sections[2].roundDisplay = true; }, /roundDisplay: true is not one of line/],
-      [p => { p.sections[2].format = { type: 'amrap', capSec: 600, score: 'rounds_reps' }; }, /cannot be used on an amrap/],
+      [p => { p.sections[2].roundDisplay = 'line'; p.sections[2].format = { type: 'amrap', capSec: 600, score: 'rounds_reps' }; }, /cannot be used on an amrap/],
       [p => { p.sections[0].roundDisplay = 'line'; }, /conflicts with display "checklist"/],
       [p => { p.sections[1].roundDisplay = 'line'; }, /"line" needs rounds/]
     ];
@@ -610,13 +618,15 @@ test('4 wodin validate: accepts "line", fails bad values and conflicts with thei
 test('4 the schemas declare roundDisplay, optional, and the rule against amrap / flat / other displays', () => {
   const wod = JSON.parse(read('schema/wod.schema.json'));
   const sec = wod.$defs.section;
-  assert.deepEqual(sec.properties.roundDisplay.enum, ['line']);
+  assert.deepEqual(sec.properties.roundDisplay.enum, ['line', 'list']);
   assert.ok(!(sec.required || []).includes('roundDisplay'));
-  const rule = sec.allOf.find(r => r.if?.required?.includes('roundDisplay'));
+  const rule = sec.allOf.find(r => r.if?.required?.includes('roundDisplay') && !r.if.properties);
   assert.ok(rule, 'a conditional rule for roundDisplay');
   assert.deepEqual(rule.then.not, { required: ['layout'] });
   assert.deepEqual(rule.then.properties.display, { const: 'inputs' });
-  assert.deepEqual(rule.then.properties.format.properties.type, { not: { const: 'amrap' } });
+  const line = sec.allOf.find(r => r.if?.properties?.roundDisplay?.const === 'line');
+  assert.ok(line, 'a rule for "line" alone');
+  assert.deepEqual(line.then.properties.format.properties.type, { not: { const: 'amrap' } });
   JSON.parse(read('schema/result.schema.json'));
 });
 

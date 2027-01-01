@@ -133,7 +133,7 @@ test('2 flat: a rejected layout draws the usual rounds', async () => {
 
 /* ── 3. cues "once" ─────────────────────────────────────────── */
 
-// The example's conditioning block also draws its rounds as lines
+// The example's conditioning block also draws its rounds as a list
 // (roundDisplay, test/followups.test.mjs); without it the rounds keep their
 // boxes, which is what the cues-once checks below look inside.
 const inputsSec = () => { const { roundDisplay, ...s } = sec('conditioning'); return s; };
@@ -143,7 +143,9 @@ test('3 cues once: each cue drawn once, above the rounds; rounds carry none', as
   assert.equal(count(html, 'Snap the hips'), 1);
   assert.equal(count(html, 'Step back if the pace drops'), 1);
   assert.equal(count(html, '<span class="tag">Hinge</span>'), 1);
-  assert.ok(html.indexOf('<div class="rounds-cap">Cues</div>') < html.indexOf('<div class="rounds-cap">Rounds</div>'));
+  assert.equal(count(html, '<div class="rounds-cap">Cues</div>'), 0, 'no Cues caption');
+  assert.ok(html.indexOf('<div class="rounds cues-once">') >= 0);
+  assert.ok(html.indexOf('<div class="rounds cues-once">') < html.indexOf('<div class="rounds-cap">Rounds</div>'));
   const rounds = html.slice(html.indexOf('<div class="rounds-cap">Rounds</div>'));
   assert.equal(count(rounds, '<p class="cue">'), 0, 'no cue repeated inside a round');
   assert.match(rounds, /data-mv-check="conditioning:0:0"/, 'checkbox kept');

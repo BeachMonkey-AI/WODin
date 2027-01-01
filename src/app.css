@@ -518,6 +518,29 @@ h2 {
 .round.line.done .round-line-text,
 .round.line.done .round-n { color: var(--dim); }
 
+/* roundDisplay "list": per round a header — "ROUND 1  1 OF 3", the one tick at
+   the far right — over a compact bullet list of that round's doses. A thin
+   rule between rounds; the bullets take normal list indent and no rail. The
+   header is the tick's label. An amrap draws one such list, with no header. */
+.round.list { border-bottom: 1px solid var(--line-soft); }
+.round.list:last-child { border-bottom: 0; }
+.round-list-head {
+  display: flex; align-items: center; gap: 10px;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.round-list-head .round-of { flex: 1; min-width: 0; }
+.round-items {
+  margin: -4px 0 0; padding: 0 0 10px 22px;
+  list-style: disc;
+  font-size: 13.5px; line-height: 1.5; color: var(--dim);
+  overflow-wrap: anywhere;
+}
+.round-items li::marker { color: var(--faint); }
+.li-slot { font-family: var(--fd); font-weight: 700; color: var(--accent); }
+.round-items.template { margin-top: 6px; padding-bottom: 4px; }
+.round.list.done .round-items { color: var(--faint); }
+
 /* Rounds are a tree: round header, then its movements indented under a lime
    rule that starts at the round's dot. A collapsed round is one line. */
 .rounds { margin-top: 14px; }

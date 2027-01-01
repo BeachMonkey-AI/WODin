@@ -3,9 +3,9 @@
   "workoutId": "2026-12-31-schema-features",
   "date": "2026-12-31",
   "athleteTitle": "Odin's WOD",
-  "title": "Schema features — layout, cues, sides, units, rest, Tabata style, round lines",
+  "title": "Schema features — layout, cues, sides, units, rest, Tabata style, round lists",
   "coach": "WODin examples",
-  "coachNote": "One plan that shows every optional field added with the block-cue / flat-list / cues-once set: a flat warm-up checklist, per-side totals, a kg and a per-hand set, rest references, and a Tabata-style intervals block with its cues drawn once and each round as one ticked line.",
+  "coachNote": "One plan that shows every optional field added with the block-cue / flat-list / cues-once set: a flat warm-up checklist, per-side totals, a kg and a per-hand set, rest references, and a Tabata-style intervals block with its cues drawn once and each round as a ticked header over a bullet list of its doses.",
   "units": { "load": "lb", "distance": "m" },
   "sections": [
     {
@@ -91,7 +91,7 @@
       "format": { "type": "intervals", "style": "tabata", "rounds": 10, "workSec": 40, "restSec": 20, "score": "none" },
       "cue": "10 rounds, 40s on, 20s off, Tabata style.",
       "cues": "once",
-      "roundDisplay": "line",
+      "roundDisplay": "list",
       "rounds": [
         {
           "movements": [
