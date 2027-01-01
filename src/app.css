@@ -281,18 +281,21 @@ h2 {
 .sets.has-check .set.k-carry.no-reps           { grid-template-columns: 40px 1fr 9px 1fr 30px; }
 .sets.has-check.has-added .set.k-carry.no-reps { grid-template-columns: 40px 1fr 9px 1fr 28px 30px; }
 /* u-fit rows (a field qualifier somewhere in the exercise; see the field
-   rules below). Load × reps leans a little toward the three-digit load. A
-   carry with reps, and cardio, put their third box on a second line under the
-   others (.row2): three values and their units do not fit one line at 320px
-   with the set tick and the added-set column. Same four variants as above. */
-.set.k-weight_reps.u-fit                          { grid-template-columns: 40px 1.1fr 10px 1fr; }
-.sets.has-added .set.k-weight_reps.u-fit           { grid-template-columns: 40px 1.1fr 10px 1fr 28px; }
-.sets.has-check .set.k-weight_reps.u-fit           { grid-template-columns: 40px 1.1fr 10px 1fr 30px; }
-.sets.has-check.has-added .set.k-weight_reps.u-fit { grid-template-columns: 40px 1.1fr 10px 1fr 28px 30px; }
-.set.k-carry.u-fit:not(.no-reps)                          { grid-template-columns: 40px 1.1fr 9px 1fr; }
-.sets.has-added .set.k-carry.u-fit:not(.no-reps)           { grid-template-columns: 40px 1.1fr 9px 1fr 28px; }
-.sets.has-check .set.k-carry.u-fit:not(.no-reps)           { grid-template-columns: 40px 1.1fr 9px 1fr 30px; }
-.sets.has-check.has-added .set.k-carry.u-fit:not(.no-reps) { grid-template-columns: 40px 1.1fr 9px 1fr 28px 30px; }
+   rules below). Columns sit 6px apart instead of 8 and load × reps splits
+   evenly, so 888 lb/hand × 888 reps/side fits at 320px with the set tick AND
+   the added-set column (reps and load need about the same width). A carry with
+   reps, and cardio, put their third box on a second line under the others
+   (.row2): three values and their units do not fit one line at 320px. Same
+   four variants as above. */
+.set.u-fit { column-gap: 6px; }
+.set.k-weight_reps.u-fit                          { grid-template-columns: 40px 1fr 10px 1fr; }
+.sets.has-added .set.k-weight_reps.u-fit           { grid-template-columns: 40px 1fr 10px 1fr 28px; }
+.sets.has-check .set.k-weight_reps.u-fit           { grid-template-columns: 40px 1fr 10px 1fr 30px; }
+.sets.has-check.has-added .set.k-weight_reps.u-fit { grid-template-columns: 40px 1fr 10px 1fr 28px 30px; }
+.set.k-carry.u-fit:not(.no-reps)                          { grid-template-columns: 40px 1fr 9px 1fr; }
+.sets.has-added .set.k-carry.u-fit:not(.no-reps)           { grid-template-columns: 40px 1fr 9px 1fr 28px; }
+.sets.has-check .set.k-carry.u-fit:not(.no-reps)           { grid-template-columns: 40px 1fr 9px 1fr 30px; }
+.sets.has-check.has-added .set.k-carry.u-fit:not(.no-reps) { grid-template-columns: 40px 1fr 9px 1fr 28px 30px; }
 .set.k-cardio.u-fit                          { grid-template-columns: 40px 1.1fr .9fr; }
 .sets.has-added .set.k-cardio.u-fit           { grid-template-columns: 40px 1.1fr .9fr 28px; }
 .sets.has-check .set.k-cardio.u-fit           { grid-template-columns: 40px 1.1fr .9fr 30px; }
@@ -642,11 +645,14 @@ h2 {
 .mv-fields.k-cardio      { grid-template-columns: 1.15fr .78fr 1.15fr; }
 .mv-fields.k-cardio .field input { padding-left: 9px; padding-right: calc(var(--uw, 2ch) + 14px); }
 .mv-fields.k-cardio .unit { right: 9px; font-size: 11.5px; }
-/* u-fit round movements: the set-row grids above minus the "Set n" column.
-   Only a loadPer makes one (a round movement's sides lives in its dose). */
-.mv-fields.k-weight_reps.u-fit          { grid-template-columns: 1.1fr 10px 1fr; }
-.mv-fields.k-carry.u-fit:not(.no-reps)  { grid-template-columns: 1.1fr 9px 1fr; }
+/* u-fit round movements (their own loadPer or sides): the set-row grids
+   above minus the "Set n" column. */
+.mv-fields.u-fit { column-gap: 6px; }
+.mv-fields.k-weight_reps.u-fit          { grid-template-columns: 1fr 10px 1fr; }
+.mv-fields.k-carry.u-fit:not(.no-reps)  { grid-template-columns: 1fr 9px 1fr; }
+.mv-fields.k-cardio.u-fit               { grid-template-columns: 1.1fr .9fr; }
 .mv-fields.k-carry.u-fit .field.row2    { grid-row: 2; grid-column: 1 / 4; }
+.mv-fields.k-cardio.u-fit .field.row2   { grid-row: 2; grid-column: 1 / 3; }
 
 /* Field qualifiers. One rule for every box in a u-fit row (set rows and round
    movements): the number on the left; the unit ghosted on the right,
@@ -667,7 +673,8 @@ h2 {
 }
 .set.u-fit .field input, .mv-fields.u-fit .field input {
   flex: 1 1 0; width: auto; min-width: 0;
-  padding: 0 2px 0 6px;
+  /* 4px on the right is the guaranteed gap between the number and its unit. */
+  padding: 0 4px 0 6px;
   background: transparent; box-shadow: none;
 }
 .set.u-fit .field input:focus-visible, .mv-fields.u-fit .field input:focus-visible { outline: none; }

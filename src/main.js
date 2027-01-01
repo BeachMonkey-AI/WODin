@@ -13,7 +13,7 @@ import { ICON } from './icons.js';
 // and the tests; this file only draws it and routes events into it.
 import {
   describeFormat, expandRounds, isRoundsSection, isAmrap, scoreOf, scoreLabel,
-  hasBlockFooter, usesFormatFeatures, formatBwMult, describePartition, roundSummary, movementSets, doseText, isCheckOnly,
+  hasBlockFooter, usesFormatFeatures, formatBwMult, describePartition, roundSummary, movementSets, movementSides, doseText, isCheckOnly,
   fmtSpan, roundDone, seedSectionState, togglePill, checkRound, checkMovement,
   setMovementValue, setScoreValue, roundIsOpen, splitRef, repeatCaption, rxText,
   isRoundsDisplay, roundsPrescription,
@@ -594,10 +594,9 @@ function renderMovement(sec, i, j, m, v, once = false) {
   // name, dose, cue and the tick. Its note is the section's one block note.
   const checkOnly = isCheckOnly(sec, m);
   const noReps = carryHidesReps(m.kind, carryAsksReps(m));
-  // A round movement's qualifier comes from its loadPer only. Its `sides` is
-  // already in the dose beside the name ("1 × 3/side"), and the shipped
-  // warm-up example pins that row's markup, so its boxes take no "/side".
-  const q = rowQualifiers(m.kind, [m], m, null);
+  // The same field rule as a set row: loadPer draws "/hand" under the load
+  // unit, sides above 1 draws "/side" under reps, distance and duration.
+  const q = rowQualifiers(m.kind, [m], m, movementSides(m));
   const fields = checkOnly ? '' : kindFields(m.kind, v, {
     noReps, q,
     fid: prop => `rm-${sec.id}-${i}-${j}-${prop}`,

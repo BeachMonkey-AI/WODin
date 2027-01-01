@@ -212,11 +212,10 @@ test('1 a bodyweight load keeps its BW look, with no unit or qualifier', async (
   assert.match(f, /<span class="unit"><\/span>/);
 });
 
-test('1 no baseline example draws a u-fit row or a qualifier (their markup is pinned by compat)', async () => {
+test('1 no baseline example draws a load qualifier (their markup is pinned by compat)', async () => {
   for (const f of BASELINE_EXAMPLES) {
     const html = (await openPage(JSON.parse(read('examples/' + f)))).html();
-    assert.equal(count(html, 'u-fit'), 0, f);
-    assert.equal(count(html, 'class="uq"'), 0, f);
+    assert.doesNotMatch(html, /class="uq">\/(hand|arm|leg|bell)</, f);
   }
 });
 

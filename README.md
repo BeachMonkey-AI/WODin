@@ -268,8 +268,9 @@ which to use when. Plans that don't use formats are unchanged.
 warm-up drawn both ways.
 
 Per-hand and per-side work is logged as written, per hand or per side. A set's `loadPer`
-puts a small `/hand` under the `lb` / `kg` in the load box. An exercise's `sides` above 1
-puts `/side` under the reps, distance and duration units. No total is drawn. See
+puts a small `/hand` under the `lb` / `kg` in the load box. `sides` above 1 on an exercise
+or a round movement puts `/side` under the reps, distance and duration units. No total is
+drawn. See
 [`examples/schema-features.json`](examples/schema-features.json).
 
 Every exercise has a checkbox at the right of each of its set rows (added sets included)

@@ -170,25 +170,52 @@ test('a blank, athlete-filled value in a qualified box still shows unit and qual
   hasUnit(html, 'x.s1-reps', 'reps', '/side');
 });
 
-test('round movements: loadPer draws its qualifier; sides stays in the dose, not the box', async () => {
+test('round movements follow the same rule: /hand under the load, /side under reps, distance, duration', async () => {
   const sec = { id: 'c', name: 'C', format: { type: 'circuit', rounds: 2 }, rounds: [{ movements: [
     { movement: 'Dumbbell lunge', kind: 'weight_reps', load: 25, loadPer: 'hand', reps: 8, sides: 2 },
-    { movement: 'Side plank', kind: 'time', duration: '0:30', sides: 2 }
+    { movement: 'Side plank', kind: 'time', duration: '0:30', sides: 2 },
+    { movement: 'Suitcase carry', kind: 'carry', load: 53, reps: 2, distance: 50, distanceUnit: 'ft', sides: 2 },
+    { movement: 'Single-arm row', kind: 'cardio', distance: 250, duration: '1:00', sides: 2 },
+    { movement: 'Lateral lunge', kind: 'reps', reps: 6, sides: 3 },
+    { movement: 'Push-up', kind: 'reps', reps: 10 }
   ] }] };
-  const html = (await openPage(wodOf(sec))).html();
+  const page = await openPage(wodOf(sec));
+  const html = page.html();
   hasUnit(html, 'rm-c-0-0-load', 'lb', '/hand');
-  hasUnit(html, 'rm-c-0-0-reps', 'reps', '');
-  hasUnit(html, 'rm-c-0-1-duration', 'mm:ss', '');
-  assert.match(html, /<span class="mv-rx mv-dose">25 lb\/hand × 8\/side<\/span>|<span class="mv-rx mv-dose">[^<]*8\/side<\/span>/);
+  hasUnit(html, 'rm-c-0-0-reps', 'reps', '/side');
+  hasUnit(html, 'rm-c-0-1-duration', 'mm:ss', '/side');
+  hasUnit(html, 'rm-c-0-2-load', 'lb', '');
+  hasUnit(html, 'rm-c-0-2-reps', 'reps', '/side');
+  hasUnit(html, 'rm-c-0-2-distance', 'ft', '/side');
+  assert.match(fieldOf(html, 'rm-c-0-2-distance'), /^<label class="field row2"/);
+  hasUnit(html, 'rm-c-0-3-distance', 'm', '/side');
+  hasUnit(html, 'rm-c-0-3-duration', 'mm:ss', '/side');
+  assert.doesNotMatch(fieldOf(html, 'rm-c-0-3-pace'), /class="uq"/, 'pace never');
+  assert.match(fieldOf(html, 'rm-c-0-3-duration'), /^<label class="field row2"/);
+  hasUnit(html, 'rm-c-0-4-reps', 'reps', '/side');
+  hasUnit(html, 'rm-c-0-5-reps', 'reps', '');
+  for (const k of ['weight_reps', 'time', 'carry', 'cardio']) assert.equal(count(html, `class="mv-fields k-${k} u-fit"`), 1, k);
+  assert.equal(count(html, 'class="mv-fields k-reps u-fit"'), 1, 'the sided reps line only');
+  assert.equal(count(html, 'class="mv-fields k-reps"'), 1, 'push-up stays plain');
+  // The dose beside the name still reads per side.
   assert.match(html, /<span class="mv-rx mv-dose">0:30\/side<\/span>/);
-  assert.equal(count(html, 'class="mv-fields k-weight_reps u-fit"'), 1);
-  assert.equal(count(html, 'class="mv-fields k-time"'), 1, 'sides alone does not make a round movement u-fit');
+  // The result is unchanged: per-side values, with sides and loadPer copied.
+  const r = await page.result();
+  const mv = r.sections.c.rounds[0].movements;
+  assert.deepEqual([mv[0].load, mv[0].loadPer, mv[0].reps, mv[0].sides], [25, 'hand', 8, 2]);
+  assert.deepEqual([mv[2].reps, mv[2].distance, mv[2].sides], [2, 50, 2]);
+  assert.deepEqual([mv[4].reps, mv[4].sides], [6, 3]);
+  assert.equal(mv[5].sides, undefined);
 });
 
-test('no baseline example draws a qualifier or a u-fit row', async () => {
+test('baseline examples: the only qualifier is the agreed /side on lower-b-warmup-inputs', async () => {
   for (const f of BASELINE_EXAMPLES) {
     const html = (await openPage(JSON.parse(read('examples/' + f)))).html();
-    for (const needle of ['u-fit', 'class="uq"', 'row2']) assert.equal(count(html, needle), 0, `${f} ${needle}`);
+    const want = f === 'lower-b-warmup-inputs.json' ? 1 : 0;
+    assert.equal(count(html, 'class="uq"'), want, f);
+    assert.equal(count(html, 'u-fit'), want, f);
+    assert.equal(count(html, 'row2'), 0, f);
+    if (want) hasUnit(html, 'rm-warmup-0-2-reps', 'reps', '/side');
   }
 });
 
@@ -271,54 +298,63 @@ const need = (value, unit, q, unitFont = FIT.unitFont) =>
   Math.max(unit.length * 0.55 * unitFont, (q || '').length * 0.55 * FIT.qFont) + FIT.unitPadR;
 
 const wrapPad = px(decl('.wrap', 'padding-inline'));
-const setGap = px(decl('.set', 'gap'));
-const mvGap = px(decl('.mv-fields', 'gap'));
+// u-fit rows set their own column gap (the row gap to a row2 box stays .set's).
+const setGap = px(decl('.set.u-fit', 'column-gap'));
+const mvGap = px(decl('.mv-fields.u-fit', 'column-gap'));
 const rail = 4 + 15 + 2;    // round rail: margin-left + padding-left + the 2px rule
 const badge = 40 + 8;       // the ×N badge and its gap, when sets > 1
+// Every set-row grid variant: plain, + the added-set × column (after the athlete
+// adds a set, every row of the exercise reserves it), + the tick, + both.
 const VARIANTS = ['', '.sets.has-added ', '.sets.has-check ', '.sets.has-check.has-added '];
 
-// [grid selector, [column index, value, unit, qualifier, font?] …, optional row2 [from, to, …]]
-const LOAD = ['170', 'lb', '/hand'];
-const REPS3 = ['100', 'reps', '/side'];
-const REPS2 = ['88', 'reps', '/side'];
-const DIST = ['100', 'ft', '/side'];
-const SET_CASES = [
-  ['.set.k-weight_reps.u-fit', [[1, ...LOAD], [3, ...REPS2]]],
-  ['.set.k-carry.no-reps', [[1, ...LOAD], [3, ...DIST]]],
-  ['.set.k-carry.u-fit:not(.no-reps)', [[1, ...LOAD], [3, ...REPS2]], [1, 3, ...DIST]],
-  ['.set.k-cardio.u-fit', [[1, '1:45', '/500m', '', FIT.cardioUnitFont], [2, '500', 'm', '/side', FIT.cardioUnitFont]],
+// Cells are [column index, value, unit, qualifier, unit font?]; row2 is
+// [first column, last column, value, unit, qualifier, font?]. Each case is
+// checked with two- AND three-digit values (88 and 888) in every number box.
+const D = n => n === 2 ? '88' : '888';
+const setCases = n => [
+  ['.set.k-weight_reps.u-fit', [[1, D(n), 'lb', '/hand'], [3, D(n), 'reps', '/side']]],
+  ['.set.k-carry.no-reps', [[1, D(n), 'lb', '/hand'], [3, D(n), 'ft', '/side']]],
+  ['.set.k-carry.u-fit:not(.no-reps)', [[1, D(n), 'lb', '/hand'], [3, D(n), 'reps', '/side']], [1, 3, D(n), 'ft', '/side']],
+  ['.set.k-cardio.u-fit', [[1, '1:45', '/500m', '', FIT.cardioUnitFont], [2, D(n), 'm', '/side', FIT.cardioUnitFont]],
     [1, 2, '10:00', 'mm:ss', '/side', FIT.cardioUnitFont]],
-  ['.set.k-reps', [[1, ...REPS3]]],
+  ['.set.k-reps', [[1, D(n), 'reps', '/side']]],
   ['.set.k-time', [[1, '10:00', 'mm:ss', '/side']]]
 ];
-const MV_CASES = [
-  ['.mv-fields.k-weight_reps.u-fit', [[0, ...LOAD], [2, '100', 'reps', '']]],
-  ['.mv-fields.k-carry.no-reps', [[0, ...LOAD], [2, '100', 'ft', '']]],
-  ['.mv-fields.k-carry.u-fit:not(.no-reps)', [[0, ...LOAD], [2, '100', 'reps', '']], [0, 2, '100', 'ft', '']]
+const mvCases = n => [
+  ['.mv-fields.k-weight_reps.u-fit', [[0, D(n), 'lb', '/hand'], [2, D(n), 'reps', '/side']]],
+  ['.mv-fields.k-carry.no-reps', [[0, D(n), 'lb', '/hand'], [2, D(n), 'ft', '/side']]],
+  ['.mv-fields.k-carry.u-fit:not(.no-reps)', [[0, D(n), 'lb', '/hand'], [2, D(n), 'reps', '/side']], [0, 2, D(n), 'ft', '/side']],
+  ['.mv-fields.k-cardio.u-fit', [[0, '1:45', '/500m', '', FIT.cardioUnitFont], [1, D(n), 'm', '/side', FIT.cardioUnitFont]],
+    [0, 1, '10:00', 'mm:ss', '/side', FIT.cardioUnitFont]],
+  ['.mv-fields.k-reps', [[0, D(n), 'reps', '/side']]],
+  ['.mv-fields.k-time', [[0, '10:00', 'mm:ss', '/side']]]
 ];
 
-test('geometry: at 320, 360 and 390 px every qualified box fits its number, unit and qualifier', () => {
+test('geometry: at 320, 360 and 390 px, 88 and 888 fit every box with unit and qualifier, added sets included', () => {
   const checks = [];
   for (const vw of [320, 360, 390]) {
     const inner = vw - 2 * wrapPad;
-    for (const [grid, cells, row2] of SET_CASES) {
-      for (const v of VARIANTS) {
-        const sel = v + grid;
-        const ws = colWidths(decl(sel, 'grid-template-columns'), inner, setGap);
-        assert.equal(ws[0], 40, `${sel}: the Set n column`);
+    for (const n of [2, 3]) {
+      for (const [grid, cells, row2] of setCases(n)) {
+        for (const v of VARIANTS) {
+          const sel = v + grid;
+          const ws = colWidths(decl(sel, 'grid-template-columns'), inner, setGap);
+          assert.equal(ws[0], 40, `${sel}: the Set n column`);
+          for (const [i, val, unit, q, font] of cells) checks.push([`${vw}px ${sel} col ${i} ${val} ${unit}${q}`, ws[i], need(val, unit, q, font)]);
+          if (row2) {
+            const [a, b, val, unit, q, font] = row2;
+            checks.push([`${vw}px ${sel} row2 ${val} ${unit}${q}`, span(ws, setGap, a, b), need(val, unit, q, font)]);
+          }
+        }
+      }
+      // A round movement with sets > 1 also gives up the ×N badge's width.
+      for (const [sel, cells, row2] of mvCases(n)) {
+        const ws = colWidths(decl(sel, 'grid-template-columns'), inner - rail - badge, mvGap);
         for (const [i, val, unit, q, font] of cells) checks.push([`${vw}px ${sel} col ${i} ${val} ${unit}${q}`, ws[i], need(val, unit, q, font)]);
         if (row2) {
           const [a, b, val, unit, q, font] = row2;
-          checks.push([`${vw}px ${sel} row2 ${val} ${unit}${q}`, span(ws, setGap, a, b), need(val, unit, q, font)]);
+          checks.push([`${vw}px ${sel} row2 ${val} ${unit}${q}`, span(ws, mvGap, a, b), need(val, unit, q, font)]);
         }
-      }
-    }
-    for (const [sel, cells, row2] of MV_CASES) {
-      const ws = colWidths(decl(sel, 'grid-template-columns'), inner - rail - badge, mvGap);
-      for (const [i, val, unit, q] of cells) checks.push([`${vw}px ${sel} col ${i} ${val} ${unit}${q}`, ws[i], need(val, unit, q)]);
-      if (row2) {
-        const [a, b, val, unit, q] = row2;
-        checks.push([`${vw}px ${sel} row2 ${val} ${unit}${q}`, span(ws, mvGap, a, b), need(val, unit, q)]);
       }
     }
   }
@@ -326,17 +362,17 @@ test('geometry: at 320, 360 and 390 px every qualified box fits its number, unit
   assert.deepEqual(short, []);
 });
 
-test('geometry: three-digit reps fit everywhere but the tightest row (320 px, tick + added set)', () => {
-  const misses = [];
-  for (const vw of [320, 360, 390]) {
-    for (const v of VARIANTS) {
-      for (const grid of ['.set.k-weight_reps.u-fit', '.set.k-carry.u-fit:not(.no-reps)']) {
-        const w = colWidths(decl(v + grid, 'grid-template-columns'), vw - 2 * wrapPad, setGap)[3];
-        if (w < need(...REPS3)) misses.push(`${vw} ${v}${grid}`);
-      }
-    }
-  }
-  assert.ok(misses.every(m => m.startsWith('320 .sets.has-check.has-added')), misses.join('\n'));
+test('geometry: the reported case — 888 lb/hand × 888 reps/side at 320 px with tick and added set', () => {
+  const ws = colWidths(decl('.sets.has-check.has-added .set.k-weight_reps.u-fit', 'grid-template-columns'), 320 - 2 * wrapPad, setGap);
+  const load = need('888', 'lb', '/hand'), reps = need('888', 'reps', '/side');
+  assert.ok(ws[1] >= load, `load box ${ws[1].toFixed(1)}px, needs ${load.toFixed(1)}px`);
+  assert.ok(ws[3] >= reps, `reps box ${ws[3].toFixed(1)}px, needs ${reps.toFixed(1)}px`);
+  // The old grid (1.1fr / 1fr, 8px gaps, 2px input padding) left the reps box
+  // short of "888" + "reps", so the unit was overlapped ("eps").
+  const old = colWidths('40px 1.1fr 10px 1fr 28px 30px', 288, 8)[3];
+  assert.ok(old < FIT.input[3] + numW('888') + 2 + 4 * 0.55 * FIT.unitFont + FIT.unitPadR, `old reps box ${old.toFixed(1)}px`);
+  // The number always keeps a visible gap before its unit.
+  assert.ok(FIT.input[1] >= 4, `input padding-right ${FIT.input[1]}px`);
 });
 
 test('geometry: unit over qualifier is balanced on the middle and clear of both borders', () => {

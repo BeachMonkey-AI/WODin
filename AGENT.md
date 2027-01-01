@@ -420,7 +420,9 @@ A round movement is flat: the fields a set takes, on the movement itself — `id
   0:45 hold is two holds per pass.
 - **`sides`** — an integer ≥ 1 for unilateral work. With `sides` above 1, `reps` (or
   `duration`) is **per side**: `"reps": 3, "sides": 2` is 3 each side, not 6 in total.
-  The page never shows the total: doses, round lines and bullets read `3/side`.
+  The page never shows the total: doses, round lines and bullets read `3/side`, and the
+  line's reps, distance and duration boxes show a small `/side` under their unit, as set
+  rows do.
 
 Give either one and the page draws the dose beside the name as sets × prescription:
 `2 × 0:45`, `1 × 20`, `2 × 35 × 10`, `1 × 3/side`. An explicit `"sets": 1` is drawn too;
@@ -651,8 +653,8 @@ and the block stopwatch behave as they always have. See
   shows a small `/side` under its unit: reps 8 reads `8` with `reps` over `/side`. No
   total is drawn. Any count above 1 reads `/side` (the count stays in the plan and the
   result); `1` adds nothing. Each of the exercise's log entries carries `sides`, and the
-  digest writes `8/side`. On a round movement, `sides` shows in the dose beside the name
-  (`1 × 3/side`), not in its boxes.
+  digest writes `8/side`. A round movement with `sides` follows the same rule in its own
+  boxes, and its dose beside the name still reads `1 × 3/side`.
 - **`loadUnit` on a set** (or a round movement) — `"lb"` or `"kg"`, overriding
   `units.load` for that set alone. It's the load box's unit (`24 kg`), and the number is
   **never converted**. **`loadPer`** qualifies the load: `"hand"`, `"arm"`, `"leg"`,

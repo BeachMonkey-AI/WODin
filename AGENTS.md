@@ -181,10 +181,15 @@ To *drive* WODin (write a workout, read a result), read [`AGENT.md`](AGENT.md) i
   prescribed 70 to nothing (the earlier `u-stack` corner-unit fix is gone too). A
   `u-fit` carry with reps, and `u-fit` cardio, put their last box on a second line
   (`row2`): three values and their units don't fit one line at 320px with the tick and
-  the added-set column. A round movement takes only the load qualifier. Its `sides` is in
-  the dose, and `lower-b-warmup-inputs` (baseline) pins that row's boxes.
-  `test/field-qualifiers.test.mjs` checks the geometry at 320/360/390px. No
-  qualifier means no `u-fit`, `uq` or `row2`, and the markup is byte-identical.
+  the added-set column. u-fit rows also use a 6px column gap, even load/reps columns and
+  4px between the number and its unit, so 888 lb/hand × 888 reps/side fits at 320px
+  even after an added set reserves its × column. The old 1.1fr/8px grid clipped the
+  "r" of "reps" in Chrome. Round movements follow the same rule with their own
+  `loadPer` / `sides`. `test/field-qualifiers.test.mjs` checks 88 and 888 in every
+  grid at 320/360/390px. No qualifier means no `u-fit`, `uq` or `row2`, and the markup
+  is byte-identical. The one old plan this touched is `lower-b-warmup-inputs`: its
+  sided reps box gains `/side`. `test/compat.test.mjs` allows exactly that row
+  (`SIDES_BOX`) and leaves `baseline.json` untouched.
 - **The cues-once list is plain lines.** `.cues-once .round.template .round-body` drops
   the rail and indent; the AMRAP / display "rounds" templates keep theirs. It has **no
   "Cues" caption** (removed on purpose; the names and cues speak for themselves) — the

@@ -297,8 +297,8 @@ export const carryHidesReps = (kind, asks) => kind === 'carry' && !asks;
  * right instead of over padding sized in the input's 16px `ch` — that padding
  * is what once clipped a prescribed 70 to nothing beside "lb/hand". A plan
  * without loadPer or sides never takes u-fit, so it draws what it always did.
- * Round movements take only the load qualifier: their sides is in the dose
- * beside the name ("1 × 3/side"). */
+ * Round movements follow the same rule with their own loadPer and sides (the
+ * dose beside the name keeps reading "1 × 3/side" too). */
 const LOAD_KINDS = ['weight_reps', 'carry'];
 
 /** "/hand" for a set or round movement with loadPer "hand", else ''. */
