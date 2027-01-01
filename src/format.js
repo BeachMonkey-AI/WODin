@@ -211,9 +211,9 @@ export const setDoneResult = (ex, v) => hasSetCheck(ex) ? { done: !!v?.done } : 
  *   section.layout  "flat"   one expanded round drawn as a plain list
  *   section.cues    "once"   round movements' cue / tag drawn once, above the rounds
  *   section.rest    / exercise.rest   a reference line, text or seconds; no timer
- *   exercise.sides  N        set rows show the total beside the per-side values
+ *   exercise.sides  N        boxes hold per-side values, "/side" under the unit
  *   set.loadUnit    lb | kg  this set's load unit, never converted
- *   set.loadPer     hand …   "lb/hand"
+ *   set.loadPer     hand …   "/hand" under the load unit; "lb/hand" in text
  *   format.style    "tabata" an intervals block labelled Tabata style
  * (section.cue, the block cue line, predates these and is unchanged.) */
 
@@ -281,15 +281,42 @@ export const exerciseCarryAsksReps = ex => (ex?.sets || []).some(asksReps);
 /** Whether a row of `kind` hides the reps box: only a carry that never asks. */
 export const carryHidesReps = (kind, asks) => kind === 'carry' && !asks;
 
-/* A load unit longer than "lb" / "kg" — "lb/hand", "kg/bell" — does not fit on
- * one line beside the number in a narrow column: the reserved right padding is
- * sized in the input's own 16px `ch`, so seven characters ate the whole box and
- * the prescribed 70 was there but clipped to nothing. Such a field draws with
- * the `u-stack` class: the unit sits small in the top-right corner and the
- * number keeps the width. Only the plan's own loadPer units are this long; a
- * plan without them never takes the class. */
-export const STACKED_UNIT_MIN = 4;
-export const stacksLoadUnit = unit => typeof unit === 'string' && unit.length >= STACKED_UNIT_MIN;
+/* Field qualifiers: one rule for every input box (load, reps, distance,
+ * duration). The number sits on the left; the unit ("lb", "kg", "reps", "ft",
+ * "mm:ss") is ghosted at the right, vertically centred; and when the plan asks
+ * for one, a small qualifier sits under the unit inside the same box, the pair
+ * balanced on the box's middle:
+ *   load                        `/${loadPer}`: "/hand" "/arm" "/leg" "/side" "/bell"
+ *   reps, distance, duration    "/side" when the exercise's `sides` is above 1
+ * Pace never takes one (a rate is already per something). The box holds the
+ * per-hand / per-side value, exactly what the result logs; no total is drawn.
+ * Every `sides` above 1 reads "/side", as doseText and the digest already do;
+ * the count itself stays in the plan and the result.
+ * A row with any qualifier is a u-fit row: every box in it (and in every row of
+ * the same exercise, so the columns line up) lays its unit out in flow at the
+ * right instead of over padding sized in the input's 16px `ch` — that padding
+ * is what once clipped a prescribed 70 to nothing beside "lb/hand". A plan
+ * without loadPer or sides never takes u-fit, so it draws what it always did.
+ * Round movements take only the load qualifier: their sides is in the dose
+ * beside the name ("1 × 3/side"). */
+const LOAD_KINDS = ['weight_reps', 'carry'];
+
+/** "/hand" for a set or round movement with loadPer "hand", else ''. */
+export const loadQualifier = x => LOAD_PER.includes(x?.loadPer) ? `/${x.loadPer}` : '';
+
+/** "/side" for a sides count above 1, else ''. */
+export const sidesQualifier = sides => isPosInt(sides) && sides > 1 ? '/side' : '';
+
+/** The qualifiers one row of `kind` draws: { load, amount }, '' for none. */
+export const fieldQualifiers = (kind, x, sides) => ({
+  load: LOAD_KINDS.includes(kind) ? loadQualifier(x) : '',
+  amount: sidesQualifier(sides)
+});
+
+/** Whether the rows of `kind` over `xs` (an exercise's sets, or one round
+ *  movement) are u-fit: any of them draws a qualifier. */
+export const rowFits = (kind, xs, sides) =>
+  !!sidesQualifier(sides) || (LOAD_KINDS.includes(kind) && (xs || []).some(x => !!loadQualifier(x)));
 
 /* roundDisplay "line": each round is ONE row — "Round 3 · Slam ball slam 20 lb × 6
  * · Ring row 8" — with one checkbox and no per-movement boxes. Ticking it ticks
@@ -364,30 +391,6 @@ export function restRefText(rest) {
   if (isPosNum(rest)) return fmtSpan(rest);
   if (typeof rest === 'string' && rest.trim()) return rest.trim();
   return null;
-}
-
-/**
- * The per-side line on a set row of an exercise with `sides`: the total, then
- * the per-side amount the inputs hold — "16 (8/side)", "200 ft (100 ft/side)",
- * "1:00 (0:30/side)". "per side" when the plan left the value to the athlete.
- * Null for sides 1 or none.
- */
-export function setSidesText(kind, set, sides, units) {
-  if (!(sides > 1)) return null;
-  const s = set || {};
-  const dUnit = s.distanceUnit || unitsOf(units).distance;
-  const count = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
-  const dist = () => count(s.distance) ? `${s.distance * sides} ${dUnit} (${s.distance} ${dUnit}/side)` : null;
-  const reps = () => count(s.reps) ? `${s.reps * sides} (${s.reps}/side)` : null;
-  const dur = () => {
-    const sec = parseClock(s.duration);
-    return sec ? `${fmtClock(sec * sides)} (${s.duration}/side)` : null;
-  };
-  const text = kind === 'carry' ? dist() || reps()
-    : kind === 'cardio' ? dist() || dur()
-    : kind === 'time' ? dur()
-    : reps();
-  return text || 'per side';
 }
 
 /** The hint drawn under a movement name, or null when there is none. */

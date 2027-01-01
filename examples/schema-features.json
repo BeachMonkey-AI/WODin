@@ -5,7 +5,7 @@
   "athleteTitle": "Odin's WOD",
   "title": "Schema features — layout, cues, sides, units, rest, Tabata style, round lists",
   "coach": "WODin examples",
-  "coachNote": "One plan that shows every optional field added with the block-cue / flat-list / cues-once set: a flat warm-up checklist, per-side totals, a kg and a per-hand set, rest references, and a Tabata-style intervals block with its cues drawn once and each round as a ticked header over a bullet list of its doses.",
+  "coachNote": "One plan that shows every optional field added with the block-cue / flat-list / cues-once set: a flat warm-up checklist, per-side sets, a kg and a per-hand set, rest references, and a Tabata-style intervals block with its cues drawn once and each round as a ticked header over a bullet list of its doses.",
   "units": { "load": "lb", "distance": "m" },
   "sections": [
     {

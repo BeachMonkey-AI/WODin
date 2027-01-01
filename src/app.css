@@ -280,15 +280,25 @@ h2 {
 .sets.has-added .set.k-carry.no-reps           { grid-template-columns: 40px 1fr 9px 1fr 28px; }
 .sets.has-check .set.k-carry.no-reps           { grid-template-columns: 40px 1fr 9px 1fr 30px; }
 .sets.has-check.has-added .set.k-carry.no-reps { grid-template-columns: 40px 1fr 9px 1fr 28px 30px; }
-/* A three-field carry with a long load unit ("lb/hand"): every field stacks
-   its unit (u-stack), so the columns can be rebalanced toward the values —
-   the reps box is two digits, load and distance three. Without this the
-   inline "reps" suffix's padding took all of a 68px box at 390px. Only
-   drawn when the plan names such a unit, so no existing plan changes. */
-.set.k-carry.u-tight                          { grid-template-columns: 40px 1.2fr 9px .8fr 1fr; }
-.sets.has-added .set.k-carry.u-tight           { grid-template-columns: 40px 1.2fr 9px .8fr 1fr 28px; }
-.sets.has-check .set.k-carry.u-tight           { grid-template-columns: 40px 1.2fr 9px .8fr 1fr 30px; }
-.sets.has-check.has-added .set.k-carry.u-tight { grid-template-columns: 40px 1.2fr 9px .8fr 1fr 28px 30px; }
+/* u-fit rows (a field qualifier somewhere in the exercise; see the field
+   rules below). Load × reps leans a little toward the three-digit load. A
+   carry with reps, and cardio, put their third box on a second line under the
+   others (.row2): three values and their units do not fit one line at 320px
+   with the set tick and the added-set column. Same four variants as above. */
+.set.k-weight_reps.u-fit                          { grid-template-columns: 40px 1.1fr 10px 1fr; }
+.sets.has-added .set.k-weight_reps.u-fit           { grid-template-columns: 40px 1.1fr 10px 1fr 28px; }
+.sets.has-check .set.k-weight_reps.u-fit           { grid-template-columns: 40px 1.1fr 10px 1fr 30px; }
+.sets.has-check.has-added .set.k-weight_reps.u-fit { grid-template-columns: 40px 1.1fr 10px 1fr 28px 30px; }
+.set.k-carry.u-fit:not(.no-reps)                          { grid-template-columns: 40px 1.1fr 9px 1fr; }
+.sets.has-added .set.k-carry.u-fit:not(.no-reps)           { grid-template-columns: 40px 1.1fr 9px 1fr 28px; }
+.sets.has-check .set.k-carry.u-fit:not(.no-reps)           { grid-template-columns: 40px 1.1fr 9px 1fr 30px; }
+.sets.has-check.has-added .set.k-carry.u-fit:not(.no-reps) { grid-template-columns: 40px 1.1fr 9px 1fr 28px 30px; }
+.set.k-cardio.u-fit                          { grid-template-columns: 40px 1.1fr .9fr; }
+.sets.has-added .set.k-cardio.u-fit           { grid-template-columns: 40px 1.1fr .9fr 28px; }
+.sets.has-check .set.k-cardio.u-fit           { grid-template-columns: 40px 1.1fr .9fr 30px; }
+.sets.has-check.has-added .set.k-cardio.u-fit { grid-template-columns: 40px 1.1fr .9fr 28px 30px; }
+.set.k-carry.u-fit .field.row2  { grid-row: 2; grid-column: 2 / 5; }
+.set.k-cardio.u-fit .field.row2 { grid-row: 2; grid-column: 2 / 4; }
 /* The 44px hit area, trimmed back to the 30px column like .check elsewhere. */
 .set .check { justify-self: end; margin: -7px -8px -7px -6px; }
 .set.done .set-n { color: var(--dim); }
@@ -344,18 +354,6 @@ h2 {
   pointer-events: none; white-space: nowrap;
 }
 .field.bw input { color: var(--dim); }
-
-/* A long load unit ("lb/hand", "kg/bell"): the right padding above is sized in
-   the input's 16px ch, so seven characters reserved ~83px and left a 94px box
-   no room at all — the prescribed value was in the input, clipped to nothing.
-   Here the unit moves to the top-right corner, small, and the number keeps the
-   box's width minus a few px, so it shows at 320px in the tightest grid. The
-   padding must not depend on --uw. */
-.field.u-stack input { padding: 11px 6px 0 8px; }
-.field.u-stack .unit {
-  top: 3px; right: 6px; translate: none;
-  font-size: 10.5px; line-height: 1.2;
-}
 
 /* Cardio carries three fields on one row, so it buys the space back from chrome. */
 .set.k-cardio .field input { padding-left: 9px; padding-right: calc(var(--uw, 2ch) + 14px); }
@@ -477,15 +475,6 @@ h2 {
 .rest-k {
   font-family: var(--fd); font-weight: 600; font-size: 11px;
   letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
-}
-
-/* Exercise `sides`: the total under a set row's per-side boxes. Its own grid
-   row, under the inputs rather than the "Set n" column. */
-.set-sides {
-  grid-column: 2 / -1;
-  margin-top: -4px;
-  font-family: var(--fm); font-size: 11.5px; color: var(--dim);
-  font-variant-numeric: tabular-nums;
 }
 
 /* layout "flat": one round drawn as a plain list — no round header, no rail. */
@@ -648,12 +637,52 @@ h2 {
 .mv-fields.k-weight_reps { grid-template-columns: 1.25fr 10px 1fr; }
 .mv-fields.k-carry       { grid-template-columns: 1.05fr 9px .82fr 1fr; }
 .mv-fields.k-carry.no-reps { grid-template-columns: 1fr 9px 1fr; }
-.mv-fields.k-carry.u-tight { grid-template-columns: 1.2fr 9px .8fr 1fr; }
 .mv-fields.k-reps,
 .mv-fields.k-time        { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 .mv-fields.k-cardio      { grid-template-columns: 1.15fr .78fr 1.15fr; }
 .mv-fields.k-cardio .field input { padding-left: 9px; padding-right: calc(var(--uw, 2ch) + 14px); }
 .mv-fields.k-cardio .unit { right: 9px; font-size: 11.5px; }
+/* u-fit round movements: the set-row grids above minus the "Set n" column.
+   Only a loadPer makes one (a round movement's sides lives in its dose). */
+.mv-fields.k-weight_reps.u-fit          { grid-template-columns: 1.1fr 10px 1fr; }
+.mv-fields.k-carry.u-fit:not(.no-reps)  { grid-template-columns: 1.1fr 9px 1fr; }
+.mv-fields.k-carry.u-fit .field.row2    { grid-row: 2; grid-column: 1 / 4; }
+
+/* Field qualifiers. One rule for every box in a u-fit row (set rows and round
+   movements): the number on the left; the unit ghosted on the right,
+   vertically centred, in flow rather than over padding sized in the input's
+   16px ch — so the number gets exactly the width the unit leaves and can
+   never sit under it; and, when the plan asks, a small ghost qualifier
+   ("/hand", "/side") directly under the unit. Unit and qualifier take equal
+   12px lines centred as a pair, so the unit sits just above the middle and the
+   qualifier just below, well clear of both borders. The box is drawn on the
+   label, so it keeps the 44px height with or without a qualifier. Declared
+   after the cardio rules above so it wins their padding at equal specificity. */
+.set.u-fit .field, .mv-fields.u-fit .field {
+  display: flex; align-items: stretch;
+  min-height: var(--tap);
+  border-radius: var(--radius);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px var(--well-edge);
+}
+.set.u-fit .field input, .mv-fields.u-fit .field input {
+  flex: 1 1 0; width: auto; min-width: 0;
+  padding: 0 2px 0 6px;
+  background: transparent; box-shadow: none;
+}
+.set.u-fit .field input:focus-visible, .mv-fields.u-fit .field input:focus-visible { outline: none; }
+.set.u-fit .field:focus-within, .mv-fields.u-fit .field:focus-within {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.set.u-fit .field .unit, .mv-fields.u-fit .field .unit {
+  position: static; translate: none; flex: none;
+  display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
+  padding-right: 7px;
+  line-height: 12px;
+}
+.set.u-fit .field .uq, .mv-fields.u-fit .field .uq {
+  font-size: 9.5px; line-height: 12px; color: var(--ghost);
+}
 
 /* Checkboxes draw at 26–30px inside a full 44px hit area; the negative margin
    gives the extra back so the target doesn't inflate the row. */

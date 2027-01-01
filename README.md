@@ -267,6 +267,11 @@ which to use when. Plans that don't use formats are unchanged.
 [`examples/lower-b-warmup-inputs.json`](examples/lower-b-warmup-inputs.json) are the same
 warm-up drawn both ways.
 
+Per-hand and per-side work is logged as written, per hand or per side. A set's `loadPer`
+puts a small `/hand` under the `lb` / `kg` in the load box. An exercise's `sides` above 1
+puts `/side` under the reps, distance and duration units. No total is drawn. See
+[`examples/schema-features.json`](examples/schema-features.json).
+
 Every exercise has a checkbox at the right of each of its set rows (added sets included)
 unless it sets `setCheck: false`. Checking a set records when, and a faint `m:ss` count-up
 centered under the most recently checked set shows the rest so far. Each of its sets in

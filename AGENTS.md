@@ -167,15 +167,24 @@ To *drive* WODin (write a workout, read a result), read [`AGENT.md`](AGENT.md) i
   round movement (so a round's `reps` counts). Without it the row is `k-carry no-reps`
   (load × distance) and the result has **no** `reps` key. Every carry in the baseline
   examples writes reps, so they're unchanged.
-- **Long load units stack (`u-stack`).** `.field input`'s right padding is `--uw` in the
-  input's own 16px `ch`, so "lb/hand" reserved ~83px and clipped a prescribed 70 to
-  nothing in a 94px box (the value was in the DOM the whole time). Units of 4+ chars
-  (only a plan's own `loadPer`) get `u-stack`: the unit moves to the top-right corner and the
-  padding stops using `--uw`. `test/followups.test.mjs` checks the geometry at 320/390px.
-  A carry that draws reps too goes further (`tightCarry` → row class `u-tight`): the
-  inline "reps" suffix alone left ~1px in a 68px box, so *every* field in that row
-  stacks and the grid is rebalanced to `1.2fr 9px .8fr 1fr`. Decided per exercise (any
-  set) so rows stay aligned, per movement for rounds. Never drawn without a long unit.
+- **Field qualifiers: one rule for every box, in `u-fit` rows.** `loadPer` draws `/hand`
+  (…) small under the load unit; an exercise's `sides` above 1 draws `/side` under the
+  reps, distance and duration units (never pace). The box holds the per-side / per-hand
+  value, the same value the result logs, and **no total line** is drawn (the old
+  `16 (8/side)` is gone). Any `sides` above 1 reads `/side`. `fieldQualifiers` /
+  `rowFits` in format.js decide; `field({ q })` draws `<span class="unit">lb<span
+  class="uq">/hand</span></span>`. A row with any qualifier (decided per exercise, over
+  all sets, so the columns line up) gets `u-fit`: each box draws on the label as a flex
+  row, the input first and the unit block after it in flow, so the number gets exactly
+  the width left and never sits under the unit. Don't go back to padding sized by
+  `--uw`: that is in the input's 16px `ch`, and "lb/hand" reserved ~83px and clipped a
+  prescribed 70 to nothing (the earlier `u-stack` corner-unit fix is gone too). A
+  `u-fit` carry with reps, and `u-fit` cardio, put their last box on a second line
+  (`row2`): three values and their units don't fit one line at 320px with the tick and
+  the added-set column. A round movement takes only the load qualifier. Its `sides` is in
+  the dose, and `lower-b-warmup-inputs` (baseline) pins that row's boxes.
+  `test/field-qualifiers.test.mjs` checks the geometry at 320/360/390px. No
+  qualifier means no `u-fit`, `uq` or `row2`, and the markup is byte-identical.
 - **The cues-once list is plain lines.** `.cues-once .round.template .round-body` drops
   the rail and indent; the AMRAP / display "rounds" templates keep theirs. It has **no
   "Cues" caption** (removed on purpose; the names and cues speak for themselves) — the

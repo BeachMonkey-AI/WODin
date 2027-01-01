@@ -1,7 +1,9 @@
 // Follow-ups to the schema-cues change, pinned against Odin's real plan
 // (test/fixtures/lower-a-v3.json, copied verbatim, its submission sink removed
 // on purpose before it reached this repo):
-//   1  a long load unit ("lb/hand") clipped the prescribed load to nothing
+//   1  a long load unit ("lb/hand") clipped the prescribed load to nothing —
+//      now drawn as "lb" with a "/hand" qualifier under it (u-fit rows;
+//      the full qualifier rule is pinned in test/field-qualifiers.test.mjs)
 //   2  a carry drew a reps box nobody asked for
 //   3  the cues-once list wore the template's rail and indent
 //   4  roundDisplay "line": one ticked row per round, logging the Rx
@@ -17,7 +19,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   validateFormat, isLineDisplay, cuesOnce, roundLineText, expandRounds, carryAsksReps,
-  exerciseCarryAsksReps, carryHidesReps, stacksLoadUnit, buildSectionResult, seedSectionState,
+  exerciseCarryAsksReps, carryHidesReps, loadQualifier, rowFits, buildSectionResult, seedSectionState,
   checkRound, prescriptionText
 } from '../src/format.js';
 import { openPage } from './helpers/page.mjs';
@@ -66,13 +68,12 @@ test('fixture ex9 (carry, 70 lb/hand × 100 ft): the 70 is drawn, in a box that 
   const html = exHtml(page.html(), 'ex9');
   for (const s of ['s1', 's2', 's3']) {
     const load = fieldOf(html, `ex9.${s}-load`);
-    assert.match(load, /<label class="field u-stack"/, 'the long unit stacks, so the value keeps the width');
     assert.match(load, /value="70"/);
-    assert.match(load, /<span class="unit">lb\/hand<\/span>/);
+    assert.match(load, /<span class="unit">lb<span class="uq">\/hand<\/span><\/span>/, 'lb, with /hand under it');
     assert.match(fieldOf(html, `ex9.${s}-distance`), /value="100"[\s\S]*<span class="unit">ft<\/span>/);
     assert.equal(count(html, `id="ex9.${s}-reps"`), 0, 'no reps box on a carry that asks none');
   }
-  assert.equal(count(html, 'class="set k-carry no-reps"'), 3);
+  assert.equal(count(html, 'class="set k-carry no-reps u-fit"'), 3);
 });
 
 test('fixture ex9: the result logs load, unit and distance — and no reps key', async () => {
@@ -87,9 +88,9 @@ test('fixture ex9: the result logs load, unit and distance — and no reps key',
 test('fixture: the other load-unit and sides rows show their prescription too', async () => {
   const html = (await openPage(fixture)).html();
   const split = exHtml(html, 'ex8');
-  assert.match(fieldOf(split, 'ex8.s1-load'), /class="field u-stack"[\s\S]*value="10"[\s\S]*lb\/hand/);
-  assert.match(fieldOf(split, 'ex8.s1-reps'), /value="8"/);
-  assert.equal(count(split, '<span class="set-sides">16 (8/side)</span>'), 3);
+  assert.match(fieldOf(split, 'ex8.s1-load'), /value="10"[\s\S]*>lb<span class="uq">\/hand</);
+  assert.match(fieldOf(split, 'ex8.s1-reps'), /value="8"[\s\S]*>reps<span class="uq">\/side</);
+  assert.equal(count(split, 'set-sides'), 0, 'no total line');
   // A plain lb set is untouched: same class string as before the fix.
   assert.match(fieldOf(exHtml(html, 'ex7'), 'ex7.s5-load'), /^<label class="field bw"|^<label class="field "/);
   assert.match(fieldOf(exHtml(html, 'ex7'), 'ex7.s5-load'), /value="170"/);
@@ -132,41 +133,47 @@ test('fixture metcon as roundDisplay "line": ten rows, one tick each, Rx logged'
 /* ── 1. long load units are never clipped ───────────────────── */
 
 const LOAD_CASES = [
-  // [set fields, unit drawn, stacks?]
-  [{}, 'lb', false],
-  [{ loadUnit: 'kg' }, 'kg', false],
-  [{ loadUnit: 'lb' }, 'lb', false],
-  [{ loadPer: 'hand' }, 'lb/hand', true],
-  [{ loadUnit: 'kg', loadPer: 'bell' }, 'kg/bell', true],
-  [{ loadUnit: 'kg', loadPer: 'hand' }, 'kg/hand', true],
-  [{ loadPer: 'side' }, 'lb/side', true],
-  [{ loadPer: 'arm' }, 'lb/arm', true],
-  [{ loadUnit: 'kg', loadPer: 'leg' }, 'kg/leg', true]
+  // [set fields, unit drawn, qualifier under it ('' for none)]
+  [{}, 'lb', ''],
+  [{ loadUnit: 'kg' }, 'kg', ''],
+  [{ loadUnit: 'lb' }, 'lb', ''],
+  [{ loadPer: 'hand' }, 'lb', '/hand'],
+  [{ loadUnit: 'kg', loadPer: 'bell' }, 'kg', '/bell'],
+  [{ loadUnit: 'kg', loadPer: 'hand' }, 'kg', '/hand'],
+  [{ loadPer: 'side' }, 'lb', '/side'],
+  [{ loadPer: 'arm' }, 'lb', '/arm'],
+  [{ loadUnit: 'kg', loadPer: 'leg' }, 'kg', '/leg']
 ];
+const unitHtml = (unit, q) => `<span class="unit">${unit}${q ? `<span class="uq">${q}</span>` : ''}</span>`;
 
-test('1 stacksLoadUnit: exactly the units longer than lb / kg', () => {
-  for (const u of ['lb', 'kg', '', undefined, null]) assert.equal(stacksLoadUnit(u), false, String(u));
-  for (const u of ['lb/hand', 'kg/bell', 'lb/arm', 'kg/leg', 'lb/side']) assert.equal(stacksLoadUnit(u), true, u);
+test('1 loadQualifier: "/" + loadPer for every allowed value, else nothing', () => {
+  for (const x of [{}, { loadUnit: 'kg' }, { loadPer: 'foot' }, null, undefined]) assert.equal(loadQualifier(x), '', JSON.stringify(x));
+  for (const p of ['hand', 'arm', 'leg', 'side', 'bell']) assert.equal(loadQualifier({ loadPer: p }), '/' + p);
+  assert.equal(rowFits('weight_reps', [{}, { loadPer: 'hand' }], null), true, 'any set is enough');
+  assert.equal(rowFits('weight_reps', [{ loadUnit: 'kg' }], null), false, 'loadUnit alone is no qualifier');
+  assert.equal(rowFits('reps', [{ loadPer: 'hand' }], null), false, 'no load box, no load qualifier');
+  assert.equal(rowFits('reps', [{}], 2), true);
 });
 
 for (const kind of ['weight_reps', 'carry']) {
-  for (const [extra, unit, stacks] of LOAD_CASES) {
+  for (const [extra, unit, q] of LOAD_CASES) {
     const label = `${kind} ${JSON.stringify(extra)}`;
     const set = { reps: kind === 'carry' ? undefined : 8, load: 70, ...(kind === 'carry' ? { distance: 40 } : {}), ...extra };
     if (set.reps === undefined) delete set.reps;
 
-    test(`1 exercise set, ${label}: value 70 drawn with unit ${unit}${stacks ? ', stacked' : ''}`, async () => {
+    test(`1 exercise set, ${label}: value 70 drawn with unit ${unit}${q ? ' over ' + q : ''}`, async () => {
       const sec = { id: 'a', name: 'A', exercises: [{ id: 'x', movement: 'Dumbbell lift', kind, sides: 2, sets: [set, clone(set)] }] };
       const storage = new Map();
       const page = await openPage(wodOf(sec), { storage });
       for (const s of ['s1', 's2']) {
         const f = fieldOf(page.html(), `x.${s}-load`);
         assert.match(f, /value="70"/);
-        assert.match(f, new RegExp(`<span class="unit">${unit.replace('/', '\\/')}</span>`));
-        assert.equal(/class="field u-stack"/.test(f), stacks, 'u-stack only for a long unit');
+        assert.ok(f.includes(unitHtml(unit, q)), f);
       }
-      // sides: the per-side line under the row is still drawn.
-      assert.match(page.html(), /<span class="set-sides">/);
+      // sides: every row is u-fit and its amount box says "/side"; no total line.
+      assert.equal(count(page.html(), ' u-fit'), 2);
+      assert.equal(count(page.html(), '<span class="uq">/side</span>'), q === '/side' ? 4 : 2);
+      assert.equal(count(page.html(), 'set-sides'), 0);
       // Reload: the stored value comes back in the same box.
       const again = await openPage(wodOf(sec), { storage });
       assert.match(fieldOf(again.html(), 'x.s1-load'), /value="70"/);
@@ -176,17 +183,19 @@ for (const kind of ['weight_reps', 'carry']) {
       if (extra.loadPer) assert.equal(r.log['x.s1'].loadPer, extra.loadPer);
     });
 
-    test(`1 round movement, ${label}: value 70 drawn, stacked as above, open and collapsed`, async () => {
+    test(`1 round movement, ${label}: value 70 drawn with its qualifier as above, open and collapsed`, async () => {
       const m = { id: 'mv', movement: 'Dumbbell lift', kind, load: 70, ...extra, ...(kind === 'carry' ? { distance: 40 } : { reps: 8 }) };
       const sec = { id: 'c', name: 'C', format: { type: 'circuit', rounds: 3 }, rounds: [{ movements: [m] }] };
       const page = await openPage(wodOf(sec));
       const f = fieldOf(page.html(), 'rm-c-0-0-load');
       assert.match(f, /value="70"/);
-      assert.equal(/class="field u-stack"/.test(f), stacks);
-      // Rounds 2 and 3 are collapsed: their one-line summary still names the load.
+      assert.ok(f.includes(unitHtml(unit, q)), f);
+      assert.equal(/class="mv-fields[^"]* u-fit"/.test(page.html()), !!q, 'u-fit only with a qualifier');
+      // Rounds 2 and 3 are collapsed: their one-line summary still names the
+      // load in text form, qualifier included ("70 lb/hand").
       const sum = [...page.html().matchAll(/<p class="round-sum">([^<]*)<\/p>/g)].map(x => x[1]);
       assert.equal(sum.length, 2);
-      for (const s of sum) assert.match(s, new RegExp(`Dumbbell lift 70${extra.loadUnit || extra.loadPer ? ' ' + unit.replace('/', '\\/') : ''}`));
+      for (const s of sum) assert.match(s, new RegExp(`Dumbbell lift 70${extra.loadUnit || extra.loadPer ? ' ' + (unit + q).replace('/', '\\/') : ''}`));
       // Opening round 2 draws its box with the prescription in it.
       page.click({ hooks: { '[data-round-toggle]': { roundToggle: 'c:2' } } });
       assert.match(fieldOf(page.html(), 'rm-c-1-0-load'), /value="70"/);
@@ -194,25 +203,27 @@ for (const kind of ['weight_reps', 'carry']) {
   }
 }
 
-test('1 a bodyweight load keeps its BW look, never stacked', async () => {
+test('1 a bodyweight load keeps its BW look, with no unit or qualifier', async () => {
   const sec = { id: 'a', name: 'A', exercises: [{ id: 'x', movement: 'Band pull-apart', kind: 'weight_reps',
     sets: [{ reps: 15, loadType: 'bodyweight', loadPer: 'hand' }] }] };
   const f = fieldOf((await openPage(wodOf(sec))).html(), 'x.s1-load');
   assert.match(f, /^<label class="field bw"/);
   assert.match(f, /value="BW"/);
+  assert.match(f, /<span class="unit"><\/span>/);
 });
 
-test('1 no baseline example draws a u-stack field (their markup is pinned by compat)', async () => {
+test('1 no baseline example draws a u-fit row or a qualifier (their markup is pinned by compat)', async () => {
   for (const f of BASELINE_EXAMPLES) {
     const html = (await openPage(JSON.parse(read('examples/' + f)))).html();
-    assert.equal(count(html, 'u-stack'), 0, f);
+    assert.equal(count(html, 'u-fit'), 0, f);
+    assert.equal(count(html, 'class="uq"'), 0, f);
   }
 });
 
-/* The geometry check. app.css is parsed for the rules that decide the load
- * box's width; the usable width left for the number is worked out for every
- * grid a load field sits in, at 320 and 390 px. Glyph widths are Barlow's,
- * rounded up: tabular digits 0.6em, lower-case unit text 0.55em. */
+/* The geometry of every qualified box (load, reps, distance, duration; set
+ * rows and round movements; 320-390 px) is checked in
+ * test/field-qualifiers.test.mjs. The helpers below read app.css for the
+ * grid and template rules the later tests check. */
 
 const css = read('src/app.css').replace(/\/\*[\s\S]*?\*\//g, '');
 const RULES = new Map();
@@ -229,65 +240,6 @@ const px = v => Number(String(v).replace('px', ''));
 const columns = tpl => tpl.split(/\s+(?![^(]*\))/).map(t => {
   const m = t.match(/^minmax\(0,\s*([\d.]+)fr\)$/) || t.match(/^([\d.]+)fr$/);
   return m ? { fr: Number(m[1]) } : { px: px(t) };
-});
-const colWidth = (tpl, width, gap, index) => {
-  const cols = columns(tpl);
-  const fixed = cols.reduce((a, c) => a + (c.px || 0), 0) + gap * (cols.length - 1);
-  const fr = cols.reduce((a, c) => a + (c.fr || 0), 0);
-  const c = cols[index];
-  return c.px ?? (width - fixed) * c.fr / fr;
-};
-
-const wrapPad = px(decl('.wrap', 'padding-inline'));
-const setGap = px(decl('.set', 'gap'));
-const mvGap = px(decl('.mv-fields', 'gap'));
-// A round movement sits under the round rail: margin-left + padding-left +
-// the 2px rule; with sets > 1 a ×N badge (min 30px + 5px padding each side) takes more.
-const rail = 4 + 15 + 2;
-const badge = 40 + 8;
-
-const SET_GRIDS = ['.set.k-weight_reps', '.set.k-carry', '.set.k-carry.no-reps'].flatMap(g => [
-  g, `.sets.has-added ${g}`, `.sets.has-check ${g}`, `.sets.has-check.has-added ${g}`
-]);
-const MV_GRIDS = ['.mv-fields.k-weight_reps', '.mv-fields.k-carry', '.mv-fields.k-carry.no-reps'];
-
-test('1 css: the stacked field pads without --uw and no kind-specific rule undoes it', () => {
-  const pad = decl('.field.u-stack input', 'padding');
-  assert.ok(pad, 'u-stack sets its own padding');
-  assert.doesNotMatch(pad, /--uw|ch\b/, 'padding must not grow with the unit');
-  assert.match(decl('.field.u-stack .unit', 'translate'), /none/);
-  assert.ok(px(decl('.field.u-stack .unit', 'font-size')) < 12.5, 'the corner unit is smaller than the inline one');
-  // The only per-kind padding override is cardio's, which never has a load box.
-  for (const sel of RULES.keys()) {
-    if (/\.field input$/.test(sel) && /k-(weight_reps|carry)/.test(sel)) assert.fail(`${sel} overrides the load padding`);
-  }
-});
-
-test('1 css: the old padding left 0px for the 70 in the 94px box Chrome measured', () => {
-  // padding-right: calc(var(--uw) + 20px), --uw:7ch for "lb/hand", ch at 16px ≈ 9px (Barlow "0").
-  assert.match(decl('.field input', 'padding'), /calc\(var\(--uw, 2ch\) \+ 20px\) 0 11px/);
-  const oldRight = 7 * 9 + 20, oldLeft = 11;
-  assert.equal(oldRight, 83, 'matches the 83px right padding measured in Chrome / WebKit');
-  assert.ok(94 - oldLeft - oldRight <= 0, 'no content box left: the value was there, clipped');
-});
-
-test('1 css: at 320 and 390 px every load box has room for three digits and its corner unit', () => {
-  const [, , pr, pl] = ((p => p.length === 4 ? p : [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]])(decl('.field.u-stack input', 'padding').split(/\s+/))).map(px);
-  const unitRight = px(decl('.field.u-stack .unit', 'right'));
-  const unitFont = px(decl('.field.u-stack .unit', 'font-size'));
-  const digits = 3 * 0.6 * 16;
-  const unitW = 'lb/hand'.length * 0.55 * unitFont;
-  for (const vw of [320, 360, 390]) {
-    const inner = vw - 2 * wrapPad;
-    const boxes = [
-      ...SET_GRIDS.map(g => [g, colWidth(decl(g, 'grid-template-columns'), inner, setGap, 1)]),
-      ...MV_GRIDS.map(g => [g, colWidth(decl(g, 'grid-template-columns'), inner - rail - badge, mvGap, 0)])
-    ];
-    for (const [g, w] of boxes) {
-      assert.ok(w - pl - pr >= digits, `${vw}px ${g}: ${(w - pl - pr).toFixed(1)}px for the number`);
-      assert.ok(unitW + unitRight <= w, `${vw}px ${g}: unit fits the ${w.toFixed(1)}px box`);
-    }
-  }
 });
 
 /* ── 2. carry reps only when asked ──────────────────────────── */
@@ -634,12 +586,13 @@ test('4 the schemas declare roundDisplay, optional, and the rule against amrap /
 // Review follow-up: {"load":60,"loadPer":"hand","reps":2,"distance":50,
 // "distanceUnit":"ft"} on a carry that asks reps. The load stacked, but the
 // reps box (68px at 390, with the default set tick) kept its inline "reps"
-// suffix, whose padding left ~1px for the 2. Such a row now goes u-tight:
-// every unit stacks and the columns lean toward the values.
+// suffix, whose padding left ~1px for the 2. Such a row is now u-fit (every
+// unit in flow, see test/field-qualifiers.test.mjs), load × reps on the first
+// line and the distance box on a second (row2).
 
 const tightSet = { load: 60, loadPer: 'hand', reps: 2, distance: 50, distanceUnit: 'ft' };
 
-test('5 exercise carry, 60 lb/hand × 2 × 50 ft: a tight row, every value drawn with its stacked unit', async () => {
+test('5 exercise carry, 60 lb/hand × 2 × 50 ft: a u-fit row, every value drawn with its unit', async () => {
   for (const sides of [undefined, 2]) {
     const sec = carryEx([clone(tightSet), clone(tightSet)]);
     if (sides) sec.exercises[0].sides = sides;
@@ -647,13 +600,16 @@ test('5 exercise carry, 60 lb/hand × 2 × 50 ft: a tight row, every value drawn
     const page = await openPage(wodOf(sec), { storage });
     page.click({ hooks: { '[data-add]': { add: 'fc' } } });
     const html = exHtml(page.html(), 'fc');
-    assert.equal(count(html, 'class="set k-carry u-tight'), 3, 'both prescribed rows and the added one');
+    assert.equal(count(html, 'class="set k-carry u-fit'), 3, 'both prescribed rows and the added one');
+    const side = sides ? '<span class="uq">/side</span>' : '';
     for (const s of ['s1', 's2', 'a1']) {
-      assert.match(fieldOf(html, `fc.${s}-load`), /^<label class="field u-stack"[\s\S]*value="60"[\s\S]*>lb\/hand</);
-      assert.match(fieldOf(html, `fc.${s}-reps`), /^<label class="field u-stack"[\s\S]*value="2"[\s\S]*>reps</);
-      assert.match(fieldOf(html, `fc.${s}-distance`), /^<label class="field u-stack"[\s\S]*value="50"[\s\S]*>ft</);
+      assert.match(fieldOf(html, `fc.${s}-load`), /^<label class="field "[\s\S]*value="60"[\s\S]*>lb<span class="uq">\/hand<\/span><\/span>/);
+      assert.ok(fieldOf(html, `fc.${s}-reps`).includes(`<span class="unit">reps${side}</span>`));
+      assert.match(fieldOf(html, `fc.${s}-reps`), /value="2"/);
+      assert.match(fieldOf(html, `fc.${s}-distance`), /^<label class="field row2"[\s\S]*value="50"/);
+      assert.ok(fieldOf(html, `fc.${s}-distance`).includes(`<span class="unit">ft${side}</span>`));
     }
-    if (sides) assert.equal(count(html, '<span class="set-sides">'), 3, 'sides line still drawn');
+    assert.equal(count(html, 'set-sides'), 0, 'no total line');
     const r = await (await openPage(wodOf(sec), { storage })).result();
     for (const s of ['s1', 's2']) {
       const e = r.log[`fc.${s}`];
@@ -663,76 +619,43 @@ test('5 exercise carry, 60 lb/hand × 2 × 50 ft: a tight row, every value drawn
   }
 });
 
-test('5 one long-unit set tightens every row of the exercise, so the columns stay aligned', async () => {
+test('5 one qualified set makes every row of the exercise u-fit, so the columns stay aligned', async () => {
   const html = exHtml((await openPage(wodOf(carryEx([{ load: 50, reps: 2, distance: 40 }, clone(tightSet)])))).html(), 'fc');
-  assert.equal(count(html, 'class="set k-carry u-tight'), 2);
-  assert.match(fieldOf(html, 'fc.s1-load'), /^<label class="field u-stack"[\s\S]*value="50"[\s\S]*>lb</);
+  assert.equal(count(html, 'class="set k-carry u-fit'), 2);
+  assert.match(fieldOf(html, 'fc.s1-load'), /value="50"[\s\S]*<span class="unit">lb<\/span>/, 'a set without loadPer: no qualifier');
+  assert.match(fieldOf(html, 'fc.s2-load'), /<span class="unit">lb<span class="uq">\/hand<\/span><\/span>/);
 });
 
-test('5 loadUnit alone, or a carry without reps, does not tighten', async () => {
+test('5 loadUnit alone, or a carry with neither loadPer nor sides, is not u-fit', async () => {
   for (const sets of [
     [{ load: 24, loadUnit: 'kg', reps: 2, distance: 40 }],
-    [{ load: 50, reps: 2, distance: 40 }],
-    [{ load: 60, loadPer: 'hand', distance: 50 }]
+    [{ load: 50, reps: 2, distance: 40 }]
   ]) {
     const html = exHtml((await openPage(wodOf(carryEx(sets)))).html(), 'fc');
-    assert.equal(count(html, 'u-tight'), 0, JSON.stringify(sets));
+    assert.equal(count(html, 'u-fit'), 0, JSON.stringify(sets));
+    assert.equal(count(html, 'row2'), 0, JSON.stringify(sets));
   }
+  // A carry without reps and a loadPer is u-fit on one line: nothing to wrap.
+  const html = exHtml((await openPage(wodOf(carryEx([{ load: 60, loadPer: 'hand', distance: 50 }])))).html(), 'fc');
+  assert.equal(count(html, 'class="set k-carry no-reps u-fit'), 1);
+  assert.equal(count(html, 'row2'), 0);
 });
 
-test('5 round-movement carry with a long unit and reps: a tight row, open and collapsed', async () => {
-  for (const extra of [{ loadPer: 'hand' }, { loadUnit: 'kg', loadPer: 'bell' }]) {
+test('5 round-movement carry with a loadPer and reps: a u-fit row, open and collapsed', async () => {
+  for (const [extra, unit, q] of [[{ loadPer: 'hand' }, 'lb', '/hand'], [{ loadUnit: 'kg', loadPer: 'bell' }, 'kg', '/bell']]) {
     const m = { movement: 'Farmer carry', kind: 'carry', ...tightSet, ...extra };
     const sec = { id: 'c', name: 'C', format: { type: 'circuit', rounds: 3 }, rounds: [{ movements: [m] }] };
     const page = await openPage(wodOf(sec));
-    assert.match(page.html(), /<div class="mv-fields k-carry u-tight">/);
+    assert.match(page.html(), /<div class="mv-fields k-carry u-fit">/);
     for (const [p, val] of [['load', 60], ['reps', 2], ['distance', 50]]) {
-      assert.match(fieldOf(page.html(), `rm-c-0-0-${p}`), new RegExp(`^<label class="field u-stack"[\\s\\S]*value="${val}"`));
+      assert.match(fieldOf(page.html(), `rm-c-0-0-${p}`), new RegExp(`value="${val}"`));
     }
+    assert.ok(fieldOf(page.html(), 'rm-c-0-0-load').includes(`<span class="unit">${unit}<span class="uq">${q}</span></span>`));
+    assert.match(fieldOf(page.html(), 'rm-c-0-0-distance'), /^<label class="field row2"/);
     page.click({ hooks: { '[data-round-toggle]': { roundToggle: 'c:2' } } });
     assert.match(fieldOf(page.html(), 'rm-c-1-0-reps'), /value="2"/);
   }
   const plain = { id: 'c', name: 'C', format: { type: 'circuit', rounds: 1 },
     rounds: [{ movements: [{ movement: 'Farmer carry', kind: 'carry', load: 50, reps: 2, distance: 40 }] }] };
-  assert.equal(count((await openPage(wodOf(plain))).html(), 'u-tight'), 0);
-});
-
-test('5 no baseline example draws a tight row', async () => {
-  for (const f of BASELINE_EXAMPLES) {
-    assert.equal(count((await openPage(JSON.parse(read('examples/' + f)))).html(), 'u-tight'), 0, f);
-  }
-});
-
-test('5 css: the old grid left the reps 2 about 1px at 390px with the set tick', () => {
-  const w = colWidth(decl('.sets.has-check .set.k-carry', 'grid-template-columns'), 390 - 2 * wrapPad, setGap, 3);
-  assert.ok(Math.abs(w - 68) < 1, `reps box ${w.toFixed(1)}px, as measured`);
-  const inlinePad = 11 + 4 * 9 + 20; // left 11, right --uw:4ch ("reps") + 20
-  assert.ok(w - inlinePad < 2, 'nothing left for the value');
-});
-
-test('5 css: at 320–390 px every value in a tight carry row has room, with its corner unit', () => {
-  const [, , pr, pl] = ((p => p.length === 4 ? p : [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]])(decl('.field.u-stack input', 'padding').split(/\s+/))).map(px);
-  const unitRight = px(decl('.field.u-stack .unit', 'right'));
-  const unitFont = px(decl('.field.u-stack .unit', 'font-size'));
-  const digitW = 0.6 * 16;
-  // [name, digits the value needs, longest unit it carries]
-  const FIELDS = [['load', 3, 'lb/hand'], ['reps', 2, 'reps'], ['distance', 3, 'ft']];
-  const setGrids = ['.set.k-carry.u-tight', '.sets.has-added .set.k-carry.u-tight',
-    '.sets.has-check .set.k-carry.u-tight', '.sets.has-check.has-added .set.k-carry.u-tight'];
-  for (const g of setGrids) assert.equal(columns(decl(g, 'grid-template-columns'))[0].px, 40, g);
-  for (const vw of [320, 360, 390]) {
-    const inner = vw - 2 * wrapPad;
-    const mvTpl = decl('.mv-fields.k-carry.u-tight', 'grid-template-columns');
-    const boxes = [
-      ...setGrids.map(g => [g, [1, 3, 4].map(i => colWidth(decl(g, 'grid-template-columns'), inner, setGap, i))]),
-      ['.mv-fields.k-carry.u-tight', [0, 2, 3].map(i => colWidth(mvTpl, inner - rail - badge, mvGap, i))]
-    ];
-    for (const [g, ws] of boxes) {
-      FIELDS.forEach(([name, digits, unit], i) => {
-        const w = ws[i];
-        assert.ok(w - pl - pr >= digits * digitW, `${vw}px ${g} ${name}: ${(w - pl - pr).toFixed(1)}px for ${digits} digits`);
-        assert.ok(unit.length * 0.55 * unitFont + unitRight <= w, `${vw}px ${g} ${name}: unit ${unit} fits ${w.toFixed(1)}px`);
-      });
-    }
-  }
+  assert.equal(count((await openPage(wodOf(plain))).html(), 'u-fit'), 0);
 });
