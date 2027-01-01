@@ -25,13 +25,14 @@ import {
   sendLabels,
   isFlatLayout, cuesOnce, onceCueMovements, exerciseSides, setSidesText,
   hasOwnLoadUnit, loadUnitText, loadUnitResult, restRefText,
-  carryAsksReps, exerciseCarryAsksReps, carryHidesReps, stacksLoadUnit, isLineDisplay, roundLineText
+  carryAsksReps, exerciseCarryAsksReps, carryHidesReps, stacksLoadUnit, isLineDisplay, roundLineText,
+  isListDisplay, isAmrapList, listItemText
 } from './format.js';
 
 // Replaced by scripts/build.mjs with the same content hash the service worker
 // caches under. Shown in the library so "is this thing even updated?" is a
 // question you can answer by looking, rather than by guessing.
-const BUILD = '0fcac709';
+const BUILD = 'a40e018c';
 const REPO = 'https://github.com/BeachMonkey-AI/WODin';
 
 // Index 0 = RPE 1. Both RPE dropdowns list 10 down to 1 — the top of the
@@ -516,6 +517,7 @@ function renderRounds(sec) {
   if (isAmrap(sec)) return renderAmrap(sec);
   if (isRoundsDisplay(sec)) return renderRoundTicks(sec);
   if (isLineDisplay(sec)) return renderRoundLines(sec);
+  if (isListDisplay(sec)) return renderRoundList(sec);
 
   const st = S.sections[sec.id];
   const rounds = expandRounds(sec);
@@ -578,7 +580,6 @@ function renderCuesOnce(sec) {
         ${partitionHint(m.partition)}
       </div>`).join('');
   return rows ? `<div class="rounds cues-once">
-    <div class="rounds-cap">Cues</div>
     <div class="round open template"><div class="round-body">${rows}</div></div>
   </div>` : '';
 }
@@ -640,6 +641,16 @@ const rxRow = (m, rx) => `
 
 function renderAmrap(sec) {
   const cap = repeatCaption(sec);
+  // roundDisplay "list": the template as one read-only bullet list, cues once
+  // above it. Still no tick: the score box carries the count, as before.
+  if (isAmrapList(sec)) {
+    const items = expandRounds(sec).flatMap(r => r.movements).map(m => `<li>${esc(listItemText(m, WOD.units))}</li>`).join('');
+    return `${renderCuesOnce(sec)}<div class="rounds rounds-list">
+    <div class="rounds-cap">Each round</div>
+    <ul class="round-items template">${items}</ul>
+    ${cap ? `<p class="round-cap">${esc(cap)}</p>` : ''}
+  </div>`;
+  }
   const rows = expandRounds(sec).flatMap(r => r.movements).map(m => rxRow(m, rxText(m, WOD.units))).join('');
   return `<div class="rounds">
     <div class="rounds-cap">Each round</div>
@@ -709,6 +720,43 @@ function renderRoundLines(sec) {
     </div>`;
   });
   return `${renderCuesOnce(sec)}<div class="rounds rounds-line">
+    <div class="rounds-cap">Rounds</div>
+    ${rows.join(rest)}
+  </div>`;
+}
+
+// An alternating emom's slot letter ahead of a bullet ("A Kettlebell swing …"),
+// as the slot chip marks it elsewhere; '' for everything else.
+const listSlot = (sec, m) => sec?.format?.type === 'emom' && (m.intervalSlot === 'A' || m.intervalSlot === 'B')
+  ? `<span class="li-slot" aria-label="Interval ${m.intervalSlot}">${m.intervalSlot}</span> ` : '';
+
+// roundDisplay "list": the cues once, then for every round a header — "Round 1
+// 1 of 3" and one checkbox at the right — over a plain bullet list of that
+// round's movements and doses. Drawn the same ticked or not: nothing expands
+// or collapses. The header is the tick's label; the tick goes through
+// checkRound, so the seeded (prescribed) values are what the result records.
+function renderRoundList(sec) {
+  const st = S.sections[sec.id];
+  const rounds = expandRounds(sec);
+  const f = sec.format || {};
+  const rest = (f.type === 'for_time' || f.type === 'circuit') && f.restSec > 0
+    ? `<div class="round-rest"><span>Rest ${esc(fmtSpan(f.restSec))}</span></div>` : '';
+  const rows = rounds.map((r, i) => {
+    const done = roundDone(st.rounds[i] || {});
+    const items = r.movements.map(m => `<li>${listSlot(sec, m)}${esc(listItemText(m, WOD.units))}</li>`).join('');
+    return `<div class="round list ${done ? 'done' : ''}">
+      <label class="round-list-head">
+        <span class="round-n">Round ${r.n}</span>
+        <span class="round-of">${r.n} of ${rounds.length}</span>
+        <span class="check">
+          <input type="checkbox" data-round-check="${esc(sec.id)}:${i}" ${done ? 'checked' : ''}
+                 aria-label="Round ${r.n} done">
+        </span>
+      </label>
+      <ul class="round-items">${items}</ul>
+    </div>`;
+  });
+  return `${renderCuesOnce(sec)}<div class="rounds rounds-list">
     <div class="rounds-cap">Rounds</div>
     ${rows.join(rest)}
   </div>`;
