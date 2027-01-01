@@ -1,0 +1,29 @@
+{
+  "schema": "wodin/wod@1",
+  "workoutId": "2027-01-01-rounds-21-15-9",
+  "date": "2027-01-01",
+  "title": "21-15-9 as a round list",
+  "units": { "load": "lb", "distance": "m" },
+  "sections": [
+    {
+      "id": "metcon",
+      "name": "Metcon",
+      "type": "conditioning",
+      "format": { "type": "for_time", "capSec": 720, "score": "time" },
+      "roundDisplay": "list",
+      "rounds": [
+        {
+          "reps": 21,
+          "movements": [
+            { "id": "kbt", "movement": "Kettlebell thruster", "kind": "weight_reps", "load": 16, "loadUnit": "kg",
+              "cue": "16 kg. Target: legs and shoulders together. Bell at the chest, drive from the floor, punch it up." },
+            { "id": "row", "movement": "Ring row", "kind": "reps",
+              "cue": "Bodyweight. Target: upper back. Body straight, pull to the ribs." }
+          ]
+        },
+        { "reps": 15 },
+        { "reps": 9 }
+      ]
+    }
+  ]
+}

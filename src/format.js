@@ -235,9 +235,10 @@ export const isFlatLayout = sec =>
 
 /** Whether round movements show their cue once above the rounds instead of in
  *  every round. An amrap or display "rounds" block draws its movements once
- *  already, so there it changes nothing. */
+ *  already, so there it changes nothing. A roundDisplay "line" or "list" block
+ *  always does: its rounds draw only names and doses, with no room for a cue. */
 export const cuesOnce = sec =>
-  sec?.cues === 'once' && isRoundsSection(sec) && !isAmrap(sec) && !isRoundsDisplay(sec);
+  (sec?.cues === 'once' || isLineDisplay(sec) || isListDisplay(sec)) && isRoundsSection(sec) && !isAmrap(sec) && !isRoundsDisplay(sec);
 
 /** The round movements a cues-once block lists above its rounds: each distinct
  *  movement + coaching (tag, cue, bodyweight multiple, partition) once, in
@@ -255,6 +256,85 @@ export function onceCueMovements(sec) {
   }
   return out;
 }
+
+/* ── carry reps, long load units, roundDisplay "line" ────────── */
+
+/* A carry is load × distance. Its reps box is drawn only when the plan asks
+ * for reps: it writes a `reps` key (null included — "athlete fills it in") or
+ * athleteFills: "reps". Every carry in the examples that predate this rule
+ * writes reps, so they draw exactly what they did. A carry drawn without the
+ * box records no `reps` key at all: nothing was asked, so nothing is invented,
+ * and a null would read as "left blank". For exercises the choice is made once
+ * per exercise (any set asking is enough) so the rows stay aligned; for a
+ * round movement it is made on the expanded movement, so a round's own reps
+ * ("21-15-9") count as asking. */
+
+const asksReps = x => !!x && typeof x === 'object' &&
+  (Object.prototype.hasOwnProperty.call(x, 'reps') || x.athleteFills === 'reps');
+
+/** Whether a carry round movement (or a single set) draws its reps box. */
+export const carryAsksReps = x => asksReps(x);
+
+/** Whether an exercise's carry rows draw the reps box: any set asks. */
+export const exerciseCarryAsksReps = ex => (ex?.sets || []).some(asksReps);
+
+/** Whether a row of `kind` hides the reps box: only a carry that never asks. */
+export const carryHidesReps = (kind, asks) => kind === 'carry' && !asks;
+
+/* A load unit longer than "lb" / "kg" — "lb/hand", "kg/bell" — does not fit on
+ * one line beside the number in a narrow column: the reserved right padding is
+ * sized in the input's own 16px `ch`, so seven characters ate the whole box and
+ * the prescribed 70 was there but clipped to nothing. Such a field draws with
+ * the `u-stack` class: the unit sits small in the top-right corner and the
+ * number keeps the width. Only the plan's own loadPer units are this long; a
+ * plan without them never takes the class. */
+export const STACKED_UNIT_MIN = 4;
+export const stacksLoadUnit = unit => typeof unit === 'string' && unit.length >= STACKED_UNIT_MIN;
+
+/* roundDisplay "line": each round is ONE row — "Round 3 · Slam ball slam 20 lb × 6
+ * · Ring row 8" — with one checkbox and no per-movement boxes. Ticking it ticks
+ * every movement (the round check rule, unchanged), and the result records the
+ * round exactly as the default display does: each movement done, with the
+ * prescribed values it was seeded with (load, reps, distance, units, sets,
+ * sides). Unlike display "rounds", whose result carries no movements.
+ *   Supported: any section with fixed rounds — written rounds[] on intervals,
+ *     circuit, emom, tabata, for_time, or a derived emom / tabata.
+ *   Rejected: amrap (open-ended, drawn once and scored by the score box — no
+ *     fixed round to tick), display "rounds" / "checklist" and layout "flat"
+ *     (each already decides how the rounds draw). A rejected value draws the
+ *     usual rounds.
+ * A line has no room for cues, so a line block always lists them once above
+ * the rounds, as cues "once" does. */
+/* roundDisplay "list": each round is a header row — "Round 1  1 of 3" and ONE
+ * checkbox — over a plain bullet list of that round's movements and doses
+ * ("Slam ball 20 lb × 6", "Ring row × 8"), drawn for every round, ticked or
+ * not. No per-movement boxes or ticks. The tick is the same round tick as
+ * "line", so the state and result are exactly "line"'s (and the default
+ * display's): every movement done with its seeded, prescribed values. Each
+ * round's bullets come from that round's expanded movements, so 21-15-9,
+ * alternating EMOM slots and rounds whose movements change all read right.
+ *   Supported: everywhere "line" is, and also amrap — there it draws ONE
+ *     read-only bullet list under "Each round" (no ticks: an amrap has no
+ *     fixed rounds), keeps its caption and score box, and records nothing new.
+ *   Rejected: display "rounds" / "checklist", layout "flat", no rounds.
+ * Like "line", the cues are listed once above the rounds. */
+export const ROUND_DISPLAYS = ['line', 'list'];
+
+// The conflicts "line" and "list" share: only real rounds, and no other field
+// that already decides how the rounds draw.
+const roundDisplayFits = sec =>
+  isRoundsSection(sec) && sec.display !== 'rounds' && sec.display !== 'checklist' && sec.layout === undefined;
+
+export const isLineDisplay = sec =>
+  sec?.roundDisplay === 'line' && roundDisplayFits(sec) && !isAmrap(sec);
+
+/** roundDisplay "list" on fixed rounds: a ticked header + bullets per round. */
+export const isListDisplay = sec =>
+  sec?.roundDisplay === 'list' && roundDisplayFits(sec) && !isAmrap(sec);
+
+/** roundDisplay "list" on an amrap: its one template drawn as bullets. */
+export const isAmrapList = sec =>
+  sec?.roundDisplay === 'list' && roundDisplayFits(sec) && isAmrap(sec);
 
 /** The exercise's `sides` when it is a valid count, else null. */
 export const exerciseSides = ex => isPosInt(ex?.sides) ? ex.sides : null;
@@ -605,12 +685,14 @@ const shortName = name => String(name || '').replace(/\s*\([^)]*\)\s*$/, '');
 
 /** The prescription for one round movement, as the collapsed-round summary shows
  *  it: "53 × 21", "1.5× BW × 10", "400 m", "max reps". */
-export function prescriptionText(m, units) {
+// `withUnit` always names the load's unit ("20 lb × 6"), for the one-line
+// round of roundDisplay "line", which has no box to carry the unit.
+export function prescriptionText(m, units, { withUnit = false } = {}) {
   const u = unitsOf(units);
   const dUnit = m.distanceUnit || u.distance;
   const reps = blank(m.reps) ? (m.athleteFills === 'reps' ? 'max reps' : '') : String(m.reps);
   const load = m.loadType === 'bodyweight' ? 'BW'
-    : !blank(m.load) ? (hasOwnLoadUnit(m) ? `${m.load} ${loadUnitText(m, units)}` : String(m.load))
+    : !blank(m.load) ? (withUnit || hasOwnLoadUnit(m) ? `${m.load} ${loadUnitText(m, units)}` : String(m.load))
     : !blank(m.loadBwMult) ? formatBwMult(m.loadBwMult)
     : '';
   const dist = blank(m.distance) ? '' : `${m.distance} ${dUnit}`;
@@ -633,10 +715,10 @@ export function prescriptionText(m, units) {
  * adds no suffix — one side is just the movement. Without `sets` the dose is
  * the prescription alone ("3/side").
  */
-export function doseText(m, units) {
+export function doseText(m, units, opts) {
   const sets = movementSets(m), sides = movementSides(m);
   if (!sets && !sides) return null;
-  const rx = prescriptionText(m, units);
+  const rx = prescriptionText(m, units, opts);
   const dose = rx && sides > 1 ? `${rx}/side` : rx;
   if (!sets) return dose || null;
   return dose ? `${sets} × ${dose}` : `${sets} set${sets === 1 ? '' : 's'}`;
@@ -705,6 +787,46 @@ export function roundSummary(round, units) {
   return (round?.movements || [])
     .map(m => [shortName(m.movement), doseText(m, units) || prescriptionText(m, units)].filter(Boolean).join(' '))
     .join(' · ');
+}
+
+/** The text of one roundDisplay "line" row after "Round n · ": each movement's
+ *  name and prescription, load units named — "Slam ball slam 20 lb × 6 · Ring
+ *  row 8". A dose (sets / sides) shows as the dose, as everywhere else. */
+export function roundLineText(round, units) {
+  const opts = { withUnit: true };
+  return (round?.movements || [])
+    .map(m => [shortName(m.movement), doseText(m, units, opts) || prescriptionText(m, units, opts)].filter(Boolean).join(' '))
+    .join(' · ');
+}
+
+/** One bullet of a roundDisplay "list" round: the movement's name and its dose
+ *  for that round, load units named — "Slam ball 20 lb × 6", "Ring row × 8",
+ *  "Run 400 m", "Plank 0:45", "Farmer carry 70 lb/hand × 100 ft". A bare
+ *  count reads "× 8"; a sets / sides dose reads as the dose ("Lunge × 5/side",
+ *  "Kettlebell swing 2 × 24 kg × 10"). Plain text: the caller escapes it. */
+export function listItemText(m, units) {
+  const opts = { withUnit: true };
+  const name = shortName(m?.movement);
+  let rx;
+  if (m?.kind === 'carry') {
+    // A carry's prescription elsewhere runs load × reps then distance with a
+    // space; as a bullet every part is joined by ×, so it reads as one dose.
+    const u = unitsOf(units);
+    const load = m.loadType === 'bodyweight' ? 'BW'
+      : !blank(m.load) ? `${m.load} ${loadUnitText(m, units)}`
+      : !blank(m.loadBwMult) ? formatBwMult(m.loadBwMult) : '';
+    const reps = blank(m.reps) ? '' : String(m.reps);
+    const dist = blank(m.distance) ? '' : `${m.distance} ${m.distanceUnit || u.distance}`;
+    const sets = movementSets(m), sides = movementSides(m);
+    const each = [load, reps, dist].filter(Boolean).join(' × ');
+    const per = each && sides > 1 ? `${each}/side` : each;
+    rx = sets ? (per ? `${sets} × ${per}` : `${sets} set${sets === 1 ? '' : 's'}`) : per;
+  } else {
+    rx = doseText(m, units, opts) || prescriptionText(m, units, opts);
+  }
+  // A bare count ("8", "5/side") has nothing before the ×, so it leads with one.
+  if (/^\d+(\/side)?$/.test(rx)) rx = `× ${rx}`;
+  return [name, rx].filter(Boolean).join(' ');
 }
 
 /* ── round state + the round check rule ──────────────────────── */
@@ -972,7 +1094,8 @@ function movementResult(m, v, checkOnly) {
     else Object.assign(out, { load: num(v.load) }, loadUnitResult(m));
     if (!blank(m.loadBwMult)) out.loadBwMult = m.loadBwMult;
   }
-  if (REP_KINDS.includes(kind)) out.reps = num(v.reps);
+  // A carry drawn without a reps box records no reps (see carryAsksReps).
+  if (REP_KINDS.includes(kind) && !carryHidesReps(kind, carryAsksReps(m))) out.reps = num(v.reps);
   if (kind === 'carry' || kind === 'cardio') out.distance = num(v.distance);
   if (kind === 'cardio') out.pace = v.pace || null;
   if (kind === 'time' || kind === 'cardio') {
@@ -1085,7 +1208,7 @@ function movementDigest(m, v, units) {
   const reps = blank(v.reps) ? '—' : v.reps;
   switch (m.kind) {
     case 'weight_reps': return `${load}×${reps}`;
-    case 'carry':       return `${load}×${reps} ${blank(v.distance) ? '—' : v.distance}${dUnit}`;
+    case 'carry':       return `${load}${carryAsksReps(m) ? `×${reps}` : ''} ${blank(v.distance) ? '—' : v.distance}${dUnit}`;
     case 'reps':        return String(reps);
     case 'time':        return v.duration || '—';
     case 'cardio':      return [blank(v.distance) ? null : v.distance + dUnit, v.duration || null].filter(Boolean).join(' ') || '—';
@@ -1379,6 +1502,35 @@ export function validateFormat(section, where = 'section') {
       warnings.push(`${where}: cues "once" only changes round movements — this section has none, so exercises keep their cues`);
     } else if (isAmrap(section) || isRoundsDisplay(section)) {
       warnings.push(`${where}: cues "once" changes nothing here — this block already draws each movement once`);
+    }
+  }
+  if (section.roundDisplay !== undefined) {
+    const rd = section.roundDisplay;
+    if (!ROUND_DISPLAYS.includes(rd)) {
+      problems.push(`${where}.roundDisplay: ${JSON.stringify(rd)} is not one of ${ROUND_DISPLAYS.join(', ')}`);
+    } else if (!isRoundsSection(section)) {
+      problems.push(`${where}.roundDisplay: "${rd}" needs rounds — a rounds[] list, or a derived emom / tabata; this section has none`);
+    } else if (rd === 'line' && isAmrap(section)) {
+      problems.push(`${where}.roundDisplay: "line" cannot be used on an amrap — its rounds are open-ended, drawn once as a read-only template and counted by the score box, so there is no fixed round to tick (use "list" to draw that template as bullets)`);
+    } else if (section.display === 'rounds' || section.display === 'checklist') {
+      problems.push(`${where}.roundDisplay: "${rd}" conflicts with display "${section.display}" — both decide how the rounds draw; use one`);
+    } else if (section.layout !== undefined) {
+      const what = rd === 'line' ? 'line draws each round as one ticked row' : 'list draws every round as a ticked header over bullets';
+      problems.push(`${where}.roundDisplay: "${rd}" conflicts with layout ${JSON.stringify(section.layout)} — flat draws the round's movements as a list, ${what}; use one`);
+    } else if (!isAmrap(section)) {
+      // A line has no boxes, so a value only the athlete could supply is
+      // recorded as null when the round is ticked. Legal, but worth saying.
+      const seen = new Set();
+      for (const r of expandRounds(section)) {
+        for (const m of r.movements) {
+          if (seen.has(m.movement)) continue;
+          if (m.athleteFills || !blank(m.loadBwMult)) {
+            seen.add(m.movement);
+            const what = m.athleteFills ? `athleteFills "${m.athleteFills}"` : 'a bodyweight-multiple load';
+            warnings.push(`${where} (${m.movement}): ${what} in a roundDisplay "${rd}" block — the ${rd} has no box for it, so a ticked round records it as null`);
+          }
+        }
+      }
     }
   }
 
