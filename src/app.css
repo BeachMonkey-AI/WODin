@@ -687,9 +687,18 @@ h2 {
   padding-right: 7px;
   line-height: 12px;
 }
+/* The qualifier is the one part of a box that must jump out ("10 reps" you
+   read; "/side" you must not miss): the accent yellow-lime, semibold, at the
+   same size and line so the layout is unchanged. The unit stays ghosted. */
 .set.u-fit .field .uq, .mv-fields.u-fit .field .uq {
-  font-size: 9.5px; line-height: 12px; color: var(--ghost);
+  font-size: 9.5px; line-height: 12px; color: var(--accent); font-weight: 600;
 }
+/* The same qualifier in dose text — "1 × 3/side", "70 lb/hand" in a dose, Rx,
+   round line, list bullet or collapsed-round summary. Colour and weight only,
+   never size or spacing; it keeps its colour when the line dims as done. Mono
+   text has no 600 face, so it takes JetBrains Mono's 500. */
+.qual { color: var(--accent); font-weight: 600; }
+.mv-rx .qual { font-weight: 500; }
 
 /* Checkboxes draw at 26–30px inside a full 44px hit area; the negative margin
    gives the extra back so the target doesn't inflate the row. */

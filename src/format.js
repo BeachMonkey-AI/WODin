@@ -787,19 +787,23 @@ export function roundsPrescription(section, units) {
  *  collapsed round shows in place of its movements. A movement with a dose
  *  shows that instead: "Kettlebell Asian squat hold 2 × 0:45". */
 export function roundSummary(round, units) {
-  return (round?.movements || [])
-    .map(m => [shortName(m.movement), doseText(m, units) || prescriptionText(m, units)].filter(Boolean).join(' '))
-    .join(' · ');
+  return joinParts(roundSummaryParts(round, units));
 }
+
+/* The texts above as [name, dose] pairs, one per movement, so the page can
+ * mark up the dose alone (its "/side", "/hand" qualifiers) and never a name.
+ * joinParts turns them back into exactly the plain text. */
+export const roundSummaryParts = (round, units, opts) => (round?.movements || [])
+  .map(m => [shortName(m.movement), doseText(m, units, opts) || prescriptionText(m, units, opts)]);
+export const joinPart = p => p.filter(Boolean).join(' ');
+export const joinParts = ps => ps.map(joinPart).join(' · ');
 
 /** The text of one roundDisplay "line" row after "Round n · ": each movement's
  *  name and prescription, load units named — "Slam ball slam 20 lb × 6 · Ring
  *  row 8". A dose (sets / sides) shows as the dose, as everywhere else. */
+export const roundLineParts = (round, units) => roundSummaryParts(round, units, { withUnit: true });
 export function roundLineText(round, units) {
-  const opts = { withUnit: true };
-  return (round?.movements || [])
-    .map(m => [shortName(m.movement), doseText(m, units, opts) || prescriptionText(m, units, opts)].filter(Boolean).join(' '))
-    .join(' · ');
+  return joinParts(roundLineParts(round, units));
 }
 
 /** One bullet of a roundDisplay "list" round: the movement's name and its dose
@@ -808,6 +812,11 @@ export function roundLineText(round, units) {
  *  count reads "× 8"; a sets / sides dose reads as the dose ("Lunge × 5/side",
  *  "Kettlebell swing 2 × 24 kg × 10"). Plain text: the caller escapes it. */
 export function listItemText(m, units) {
+  return joinPart(listItemParts(m, units));
+}
+
+/** listItemText as its [name, dose] pair (see roundSummaryParts). */
+export function listItemParts(m, units) {
   const opts = { withUnit: true };
   const name = shortName(m?.movement);
   let rx;
@@ -829,7 +838,7 @@ export function listItemText(m, units) {
   }
   // A bare count ("8", "5/side") has nothing before the ×, so it leads with one.
   if (/^\d+(\/side)?$/.test(rx)) rx = `× ${rx}`;
-  return [name, rx].filter(Boolean).join(' ');
+  return [name, rx];
 }
 
 /* ── round state + the round check rule ──────────────────────── */
