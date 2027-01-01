@@ -44,6 +44,17 @@ To *drive* WODin (write a workout, read a result), read [`AGENT.md`](AGENT.md) i
 - **Listeners bind once, outside `render()`.** `render()` replaces `#app`'s innerHTML but not
   the element, so binding inside it stacks a listener per render — one tap then fires all of
   them. That shipped once and added hundreds of rows per click.
+- **A press never moves the page; `keepPlace()` in `renderWorkout` / `renderLibrary` sees
+  to it.** Rebuilding `#app` while the tapped control has focus made Chromium's scroll
+  anchoring drop the page to the top (every button, the RPE selects, stopwatch, Log with
+  a timer running). So every in-page render blurs first, restores `scrollX/Y` if it moved,
+  and re-focuses the same control (`controlKey`: id, else its `data-*` hook) with
+  `preventScroll`, or a neighbour when it went (`nearbyKey`: × set → that `+ set`,
+  Reset → Start). Don't blur per handler again; that's how most controls were missed.
+  Navigation (`route`) passes `{ fresh: true }`. New fields are focused with
+  `focusInPlace` (no scroll-into-view, then the minimal `reveal` below the sticky bar and
+  above the keyboard). `test/scroll-jump.test.mjs` taps every control through a stub
+  that models the jump; the stub has no sticky bar, so check bar changes in a browser.
 - **Every path is relative.** Prod (`/`) and PR previews (`/preview/pr-<N>/`) share one build
   output. Don't introduce root-absolute paths; that's the bug app-template exists to avoid.
 - **The URL fragment is the transport.** `#w=` is deflate-raw + base64url, `#wj=` is plain
