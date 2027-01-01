@@ -190,6 +190,18 @@ To *drive* WODin (write a workout, read a result), read [`AGENT.md`](AGENT.md) i
   is byte-identical. The one old plan this touched is `lower-b-warmup-inputs`: its
   sided reps box gains `/side`. `test/compat.test.mjs` allows exactly that row
   (`SIDES_BOX`) and leaves `baseline.json` untouched.
+- **Qualifiers are highlighted, and only qualifiers.** `.uq` and the text `.qual` span
+  are `var(--accent)` at weight 600 (500 in the mono `.mv-rx`, which has no 600 face) —
+  color and weight only, never size or spacing; the unit beside it stays ghosted.
+  Barlow 600's widest qualifier is 0.543em/char, inside the geometry test's 0.55em.
+  In text, main.js's `qualHtml` escapes a dose and wraps `/side|hand|arm|leg|bell`
+  after a non-space; `partHtml` / `partsHtml` draw format.js's `[name, dose]` pairs
+  (`roundSummaryParts`, `roundLineParts`, `listItemParts`) so a **name is never
+  wrapped** ("Side/side shuffle"), and cues and notes never go through it. The plain
+  `roundSummary` / `roundLineText` / `listItemText` are those pairs joined, so digest,
+  copy, share and result are unchanged. The sided warm-ups' `1 × 3/side` dose is the
+  second compat allowance (`QUAL_TEXT`): unwrapping the spans gives the baseline back.
+  `test/fixtures/qualifier-text.json` shows every text spot.
 - **The cues-once list is plain lines.** `.cues-once .round.template .round-body` drops
   the rail and indent; the AMRAP / display "rounds" templates keep theirs. It has **no
   "Cues" caption** (removed on purpose; the names and cues speak for themselves) — the

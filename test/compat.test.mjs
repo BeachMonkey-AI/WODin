@@ -5,9 +5,10 @@
 // change, by test/helpers/snapshot.mjs — markup, digest and result for every
 // shipped example, plus the same with the session timer and every section
 // stopwatch started and with every set / round / movement ticked.
-// One change to an old plan is agreed and defined below (SIDES_BOX): the reps
+// Two changes to old plans are agreed and defined below: SIDES_BOX (the reps
 // box of lower-b-warmup-inputs' sided round movement gains its "/side"
-// qualifier. The baseline file itself is never edited for it.
+// qualifier) and QUAL_TEXT (a qualifier in dose text is wrapped in a
+// highlight span). The baseline file itself is never edited for either.
 //
 // Regenerate the baseline ONLY from a main checkout, never from this branch:
 //   node --input-type=module -e "import {captureAll} from './test/helpers/snapshot.mjs'; \
@@ -66,6 +67,15 @@ const drawsBox = (html, id) => typeof html === 'string' && html.includes(`id="${
 const expected = (f, k) => SIDES_BOX[f] && HTML_KEYS.includes(k) && drawsBox(baseline[f][k], SIDES_BOX[f])
   ? allowSidesBox(baseline[f][k], SIDES_BOX[f]) : baseline[f][k];
 
+/* The second agreed change (QUAL_TEXT): a unit qualifier inside dose text
+ * ("1 × 3/side") is wrapped in <span class="qual"> so it stands out. Nothing
+ * else in the text changes, so unwrapping those spans must give the baseline
+ * back exactly. Only markup is touched: digests and results never carry one. */
+const QUAL_SPAN = /<span class="qual">(\/(?:side|hand|arm|leg|bell))<\/span>/g;
+const unwrapQual = h => typeof h === 'string' ? h.replace(QUAL_SPAN, '$1') : h;
+const QUAL_TEXT = ['lower-b-warmup-checklist.json', 'lower-b-warmup-inputs.json'];
+const actual = (f, k) => HTML_KEYS.includes(k) ? unwrapQual(now[f][k]) : now[f][k];
+
 test('baseline covers every pre-existing example', () => {
   assert.deepEqual(Object.keys(baseline).sort(), [...BASELINE_EXAMPLES].sort());
 });
@@ -75,7 +85,7 @@ test('the allowed change is exactly one box in lower-b-warmup-inputs, in every r
   let changed = 0;
   for (const k of HTML_KEYS) {
     if (!baseline[f][k]) continue;
-    const before = baseline[f][k], after = now[f][k];
+    const before = baseline[f][k], after = unwrapQual(now[f][k]);
     if (!drawsBox(before, id)) {
       assert.equal(drawsBox(after, id), false, `${k}: still not drawn`);
       assert.equal(after, before, `${k}: box not drawn, so byte-identical`);
@@ -103,10 +113,30 @@ test('the allowed change is exactly one box in lower-b-warmup-inputs, in every r
   assert.equal(now[f].html.split('class="uq"').length - 1, 1, 'one qualifier on the page');
 });
 
+test('the other allowed change: dose-text qualifiers wrapped, in the sided warm-ups only, nowhere else', () => {
+  for (const g of BASELINE_EXAMPLES) {
+    for (const k of HTML_KEYS) {
+      const h = now[g][k];
+      if (h == null) continue;
+      const spans = h.split('class="qual"').length - 1;
+      // Every span is exactly one qualifier, nothing more inside it.
+      assert.equal([...h.matchAll(QUAL_SPAN)].length, spans, `${g} ${k}: every qual span holds one qualifier`);
+      if (!QUAL_TEXT.includes(g)) assert.equal(spans, 0, `${g} ${k}`);
+    }
+    for (const k of ['digest', 'result', 'tickedDigest', 'tickedResult']) {
+      assert.doesNotMatch(JSON.stringify(now[g][k] ?? ''), /class=\\?"qual/, `${g} ${k}: plain text stays plain`);
+    }
+  }
+  // Both warm-ups draw "World's greatest stretch 1 × 3/side" beside the name.
+  for (const g of QUAL_TEXT) {
+    assert.match(now[g].html, /<span class="mv-rx mv-dose">1 × 3<span class="qual">\/side<\/span><\/span>/, g);
+  }
+});
+
 for (const f of BASELINE_EXAMPLES) {
-  test(`${f}: markup, digest and result are byte-identical to main (bar the one allowed box)`, () => {
+  test(`${f}: markup, digest and result are byte-identical to main (bar the allowed changes)`, () => {
     for (const k of ['html', 'digest', 'result', 'tickedHtml', 'tickedDigest', 'tickedResult']) {
-      assert.deepEqual(now[f][k], expected(f, k), `${f} ${k}`);
+      assert.deepEqual(actual(f, k), expected(f, k), `${f} ${k}`);
     }
     for (const k of ['digest', 'result', 'tickedDigest', 'tickedResult']) {
       assert.deepEqual(now[f][k], baseline[f][k], `${f} ${k}: untouched by any allowance`);
@@ -115,7 +145,7 @@ for (const f of BASELINE_EXAMPLES) {
 
   test(`${f}: existing timer markup is unchanged (session bar, stopwatch, set rest)`, () => {
     for (const k of ['sessionTimerHtml', 'stopwatchHtml', 'setTickHtml']) {
-      assert.equal(now[f][k], expected(f, k), `${f} ${k}`);
+      assert.equal(actual(f, k), expected(f, k), `${f} ${k}`);
     }
     assert.equal(timerBar(now[f].sessionTimerHtml), timerBar(baseline[f].sessionTimerHtml));
     assert.deepEqual(stopwatches(now[f].stopwatchHtml), stopwatches(baseline[f].stopwatchHtml));

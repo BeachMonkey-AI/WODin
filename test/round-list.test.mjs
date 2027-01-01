@@ -237,7 +237,7 @@ test('rounds whose movements change, and repeat: each round from its own expande
   assert.deepEqual(rs.map(r => r.items), [
     ['Run 400 m', 'Pull-up × 10'],
     ['Run 400 m', 'Pull-up × 10'],
-    ['Rowing machine row 500 m', 'Farmer carry 70 lb/hand × 100 ft']
+    ['Rowing machine row 500 m', 'Farmer carry 70 lb<span class="qual">/hand</span> × 100 ft']
   ]);
   assert.equal(count(html, '<div class="round-rest"><span>Rest 1:00</span></div>'), 2, 'rest between rounds kept');
   page.tick({ roundCheck: 'c:2' }, true);

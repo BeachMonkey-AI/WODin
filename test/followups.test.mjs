@@ -192,10 +192,11 @@ for (const kind of ['weight_reps', 'carry']) {
       assert.ok(f.includes(unitHtml(unit, q)), f);
       assert.equal(/class="mv-fields[^"]* u-fit"/.test(page.html()), !!q, 'u-fit only with a qualifier');
       // Rounds 2 and 3 are collapsed: their one-line summary still names the
-      // load in text form, qualifier included ("70 lb/hand").
-      const sum = [...page.html().matchAll(/<p class="round-sum">([^<]*)<\/p>/g)].map(x => x[1]);
+      // load in text form, qualifier included ("70 lb/hand") and highlighted.
+      const sum = [...page.html().matchAll(/<p class="round-sum">([\s\S]*?)<\/p>/g)].map(x => x[1]);
       assert.equal(sum.length, 2);
-      for (const s of sum) assert.match(s, new RegExp(`Dumbbell lift 70${extra.loadUnit || extra.loadPer ? ' ' + (unit + q).replace('/', '\\/') : ''}`));
+      const qHtml = q ? `<span class="qual">${q}</span>` : '';
+      for (const s of sum) assert.ok(s.startsWith(`Dumbbell lift 70${extra.loadUnit || extra.loadPer ? ` ${unit}${qHtml}` : ''}`), s);
       // Opening round 2 draws its box with the prescription in it.
       page.click({ hooks: { '[data-round-toggle]': { roundToggle: 'c:2' } } });
       assert.match(fieldOf(page.html(), 'rm-c-1-0-load'), /value="70"/);
