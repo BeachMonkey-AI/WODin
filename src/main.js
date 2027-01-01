@@ -24,13 +24,15 @@ import {
   hasSetCheck, checkSetState, setValuesOnly, restSetKey, restText, setDoneResult,
   sendLabels,
   isFlatLayout, cuesOnce, onceCueMovements, exerciseSides, setSidesText,
-  hasOwnLoadUnit, loadUnitText, loadUnitResult, restRefText
+  hasOwnLoadUnit, loadUnitText, loadUnitResult, restRefText,
+  carryAsksReps, exerciseCarryAsksReps, carryHidesReps, stacksLoadUnit, isLineDisplay, roundLineText,
+  isListDisplay, isAmrapList, listItemText
 } from './format.js';
 
 // Replaced by scripts/build.mjs with the same content hash the service worker
 // caches under. Shown in the library so "is this thing even updated?" is a
 // question you can answer by looking, rather than by guessing.
-const BUILD = '73a5c60e';
+const BUILD = 'a40e018c';
 const REPO = 'https://github.com/BeachMonkey-AI/WODin';
 
 // Index 0 = RPE 1. Both RPE dropdowns list 10 down to 1 — the top of the
@@ -304,21 +306,38 @@ function field({ id, val, unit, ph, mode, cls, attrs, label }) {
  * a round's kettlebell swing looks and types exactly like a set of them.
  * `fid(prop)` names each input; `extra(prop)` adds its data-* hooks. */
 // `loadUnit` is the set's own load suffix ("kg", "lb/hand") when the plan
-// names one; otherwise the plan's units.load, exactly as before.
-function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {}, loadUnit }) {
+// names one; otherwise the plan's units.load, exactly as before. A long one
+// ("lb/hand") takes the u-stack class so the number is never clipped — see
+// stacksLoadUnit. `noReps`: a carry the plan asked no reps of draws load ×
+// distance only (see carryAsksReps). `tight`: a three-field carry row that
+// carries a long load unit (see tightCarry) — every field stacks its unit, so
+// reps and distance get their box back too, and the row takes the u-tight grid.
+function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {}, loadUnit, noReps = false, tight = false }) {
   const f = (prop, o) => field({ id: fid(prop), val: v[prop], attrs: extra(prop), label: label(prop),
     ...o, mode: timeMode(prop, o.mode) });
   const lu = loadUnit || unitOf('load');
+  const stack = loadUnit && stacksLoadUnit(loadUnit) ? 'u-stack' : '';
   if (kind === 'weight_reps') {
     const bw = v.load === 'BW';
-    return f('load', { unit: bw ? '' : lu, ph: lu, cls: bw ? 'bw' : '' })
+    return f('load', { unit: bw ? '' : lu, ph: lu, cls: bw ? 'bw' : stack })
       + `<span class="times">×</span>`
       + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps });
   }
   if (kind === 'reps') return f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps });
   if (kind === 'time') return f('duration', { unit: 'mm:ss', ph: '0:00' });
+  if (kind === 'carry' && noReps) {
+    return f('load', { unit: lu, cls: stack })
+      + `<span class="times">×</span>`
+      + f('distance', { unit: dUnit });
+  }
+  if (kind === 'carry' && tight) {
+    return f('load', { unit: lu, cls: 'u-stack' })
+      + `<span class="times">×</span>`
+      + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps, cls: 'u-stack' })
+      + f('distance', { unit: dUnit, cls: 'u-stack' });
+  }
   if (kind === 'carry') {
-    return f('load', { unit: lu })
+    return f('load', { unit: lu, cls: stack })
       + `<span class="times">×</span>`
       + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps })
       + f('distance', { unit: dUnit });
@@ -339,6 +358,13 @@ const partitionHint = p => {
 const bwChip = mult => mult == null ? '' : `<span class="bwx">${esc(formatBwMult(mult))}</span>`;
 // A set's or round movement's own load suffix, or undefined for the plan default.
 const ownLoadUnit = x => hasOwnLoadUnit(x) ? loadUnitText(x, WOD.units) : undefined;
+// A carry that draws load, reps AND distance with a long load unit ("lb/hand")
+// has no room for the usual inline units: reps' own padding ate its whole box.
+// Such a row goes tight (u-tight grid, every unit stacked). Decided over all
+// of `xs` — an exercise's sets, or one round movement — so rows stay aligned.
+// Never true without a long unit, so existing plans draw exactly as before.
+const tightCarry = (kind, noReps, xs) =>
+  kind === 'carry' && !noReps && xs.some(x => stacksLoadUnit(ownLoadUnit(x)));
 // The rest reference under a section header or an exercise cue: display only,
 // no timer. Empty when the plan gives none, so nothing new is drawn.
 const restRef = rest => {
@@ -490,6 +516,8 @@ function cueLine(x, chip = '') {
 function renderRounds(sec) {
   if (isAmrap(sec)) return renderAmrap(sec);
   if (isRoundsDisplay(sec)) return renderRoundTicks(sec);
+  if (isLineDisplay(sec)) return renderRoundLines(sec);
+  if (isListDisplay(sec)) return renderRoundList(sec);
 
   const st = S.sections[sec.id];
   const rounds = expandRounds(sec);
@@ -552,7 +580,6 @@ function renderCuesOnce(sec) {
         ${partitionHint(m.partition)}
       </div>`).join('');
   return rows ? `<div class="rounds cues-once">
-    <div class="rounds-cap">Cues</div>
     <div class="round open template"><div class="round-body">${rows}</div></div>
   </div>` : '';
 }
@@ -564,7 +591,10 @@ function renderMovement(sec, i, j, m, v, once = false) {
   // A check-only line (display "checklist", or checkOnly) draws no inputs:
   // name, dose, cue and the tick. Its note is the section's one block note.
   const checkOnly = isCheckOnly(sec, m);
+  const noReps = carryHidesReps(m.kind, carryAsksReps(m));
+  const tight = tightCarry(m.kind, noReps, [m]);
   const fields = checkOnly ? '' : kindFields(m.kind, v, {
+    noReps, tight,
     fid: prop => `rm-${sec.id}-${i}-${j}-${prop}`,
     extra: prop => `data-rm="${ref}" data-prop="${prop}"`,
     label: prop => `${m.movement}, round ${i + 1}, ${prop}`,
@@ -578,7 +608,7 @@ function renderMovement(sec, i, j, m, v, once = false) {
   // sets = N draws ONE row of boxes plus a ×N badge, not N rows: the values
   // are per set and apply to every set, and the line keeps its one tick.
   const sets = movementSets(m);
-  const row = `<div class="mv-fields k-${esc(m.kind)}">${fields}</div>`;
+  const row = `<div class="mv-fields k-${esc(m.kind)}${noReps ? ' no-reps' : ''}${tight ? ' u-tight' : ''}">${fields}</div>`;
   const body = checkOnly ? ''
     : sets > 1 ? `<div class="mv-fields-x">${row}<span class="mv-x" aria-label="Each of ${sets} sets">×${sets}</span></div>`
     : row;
@@ -611,6 +641,16 @@ const rxRow = (m, rx) => `
 
 function renderAmrap(sec) {
   const cap = repeatCaption(sec);
+  // roundDisplay "list": the template as one read-only bullet list, cues once
+  // above it. Still no tick: the score box carries the count, as before.
+  if (isAmrapList(sec)) {
+    const items = expandRounds(sec).flatMap(r => r.movements).map(m => `<li>${esc(listItemText(m, WOD.units))}</li>`).join('');
+    return `${renderCuesOnce(sec)}<div class="rounds rounds-list">
+    <div class="rounds-cap">Each round</div>
+    <ul class="round-items template">${items}</ul>
+    ${cap ? `<p class="round-cap">${esc(cap)}</p>` : ''}
+  </div>`;
+  }
   const rows = expandRounds(sec).flatMap(r => r.movements).map(m => rxRow(m, rxText(m, WOD.units))).join('');
   return `<div class="rounds">
     <div class="rounds-cap">Each round</div>
@@ -651,6 +691,74 @@ function renderRoundTicks(sec) {
       <div class="rounds-cap">Rounds</div>
       ${rows.join(rest)}
     </div>
+  </div>`;
+}
+
+// roundDisplay "line": the cues once, then one row per round — "Round 3 ·
+// Slam ball slam 20 lb × 6 · Ring row 8" — with one checkbox and no boxes.
+// The whole row is the label, so a tap anywhere on it ticks the round. The
+// tick goes through checkRound like any round tick, so every movement is done
+// and the seeded (prescribed) values are what the result records.
+function renderRoundLines(sec) {
+  const st = S.sections[sec.id];
+  const rounds = expandRounds(sec);
+  const f = sec.format || {};
+  const rest = (f.type === 'for_time' || f.type === 'circuit') && f.restSec > 0
+    ? `<div class="round-rest"><span>Rest ${esc(fmtSpan(f.restSec))}</span></div>` : '';
+  const rows = rounds.map((r, i) => {
+    const done = roundDone(st.rounds[i] || {});
+    const text = roundLineText(r, WOD.units);
+    return `<div class="round line ${done ? 'done' : ''}">
+      <label class="round-line">
+        <span class="dot"></span>
+        <span class="round-line-text"><span class="round-n">Round ${r.n}</span>${text ? ` · ${esc(text)}` : ''}</span>
+        <span class="check">
+          <input type="checkbox" data-round-check="${esc(sec.id)}:${i}" ${done ? 'checked' : ''}
+                 aria-label="Round ${r.n} done">
+        </span>
+      </label>
+    </div>`;
+  });
+  return `${renderCuesOnce(sec)}<div class="rounds rounds-line">
+    <div class="rounds-cap">Rounds</div>
+    ${rows.join(rest)}
+  </div>`;
+}
+
+// An alternating emom's slot letter ahead of a bullet ("A Kettlebell swing …"),
+// as the slot chip marks it elsewhere; '' for everything else.
+const listSlot = (sec, m) => sec?.format?.type === 'emom' && (m.intervalSlot === 'A' || m.intervalSlot === 'B')
+  ? `<span class="li-slot" aria-label="Interval ${m.intervalSlot}">${m.intervalSlot}</span> ` : '';
+
+// roundDisplay "list": the cues once, then for every round a header — "Round 1
+// 1 of 3" and one checkbox at the right — over a plain bullet list of that
+// round's movements and doses. Drawn the same ticked or not: nothing expands
+// or collapses. The header is the tick's label; the tick goes through
+// checkRound, so the seeded (prescribed) values are what the result records.
+function renderRoundList(sec) {
+  const st = S.sections[sec.id];
+  const rounds = expandRounds(sec);
+  const f = sec.format || {};
+  const rest = (f.type === 'for_time' || f.type === 'circuit') && f.restSec > 0
+    ? `<div class="round-rest"><span>Rest ${esc(fmtSpan(f.restSec))}</span></div>` : '';
+  const rows = rounds.map((r, i) => {
+    const done = roundDone(st.rounds[i] || {});
+    const items = r.movements.map(m => `<li>${listSlot(sec, m)}${esc(listItemText(m, WOD.units))}</li>`).join('');
+    return `<div class="round list ${done ? 'done' : ''}">
+      <label class="round-list-head">
+        <span class="round-n">Round ${r.n}</span>
+        <span class="round-of">${r.n} of ${rounds.length}</span>
+        <span class="check">
+          <input type="checkbox" data-round-check="${esc(sec.id)}:${i}" ${done ? 'checked' : ''}
+                 aria-label="Round ${r.n} done">
+        </span>
+      </label>
+      <ul class="round-items">${items}</ul>
+    </div>`;
+  });
+  return `${renderCuesOnce(sec)}<div class="rounds rounds-list">
+    <div class="rounds-cap">Rounds</div>
+    ${rows.join(rest)}
   </div>`;
 }
 
@@ -802,7 +910,11 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
   const kind = set.kind || ex.kind || 'weight_reps';
   const dUnit = set.distanceUnit || unitOf('distance');
 
-  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace, loadUnit: ownLoadUnit(set) });
+  // A carry the plan asked no reps of draws load × distance (one decision per
+  // exercise, so its rows stay aligned); see carryAsksReps.
+  const noReps = carryHidesReps(kind, exerciseCarryAsksReps(ex));
+  const tight = tightCarry(kind, noReps, ex.sets);
+  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace, loadUnit: ownLoadUnit(set), noReps, tight });
 
   // Exercise `sides`: the inputs hold the per-side prescription; this line
   // under them gives the total — "16 (8/side)". Nothing when sides is absent or 1.
@@ -827,7 +939,7 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
     ? `<span class="set-rest" data-rest-at="${v.doneAt}" role="timer" aria-label="Rest since set ${n}">${restText(v.doneAt, Date.now())}</span>`
     : '';
 
-  return `<div class="set k-${kind}${check && v.done ? ' done' : ''}" data-set="${k}">
+  return `<div class="set k-${kind}${noReps ? ' no-reps' : ''}${tight ? ' u-tight' : ''}${check && v.done ? ' done' : ''}" data-set="${k}">
     <span class="set-n ${set._added ? 'added' : ''}">Set ${n}${set.loadBwMult != null ? bwChip(set.loadBwMult) : ''}</span>
     ${mid}
     ${del}${tick}${sidesLine}${restLine}
@@ -1316,7 +1428,10 @@ function setValues(ex, set) {
   if (kind === 'weight_reps') return `${v.load || '—'}${lu}×${v.reps || '—'}${side}`;
   if (kind === 'reps')        return `${v.reps || '—'}${side}`;
   if (kind === 'time')        return `${v.duration || '—'}${side}`;
-  if (kind === 'carry')       return `${v.load || '—'}${lu}×${v.reps || '—'} ${v.distance || '—'}${dUnit}${side}`;
+  if (kind === 'carry') {
+    const reps = carryHidesReps(kind, exerciseCarryAsksReps(ex)) ? '' : `×${v.reps || '—'}`;
+    return `${v.load || '—'}${lu}${reps} ${v.distance || '—'}${dUnit}${side}`;
+  }
   if (kind === 'cardio')      return `${v.pace || '—'} pace / ${v.distance || '—'}${dUnit} / ${v.duration || '—'}`;
   return '';
 }
@@ -1392,7 +1507,8 @@ function buildResult() {
         else Object.assign(entry, { load: num(v.load) }, loadUnitResult(set));
       }
       if (exerciseSides(ex)) entry.sides = ex.sides;
-      if (kind === 'weight_reps' || kind === 'reps' || kind === 'carry') entry.reps = num(v.reps);
+      // A carry drawn without a reps box records no reps key: nothing was asked.
+      if (kind === 'weight_reps' || kind === 'reps' || (kind === 'carry' && !carryHidesReps(kind, exerciseCarryAsksReps(ex)))) entry.reps = num(v.reps);
       if (kind === 'carry')  entry.distance = num(v.distance);
       if (kind === 'cardio') { entry.distance = num(v.distance); entry.pace = v.pace || null; }
       if (kind === 'time' || kind === 'cardio') {
