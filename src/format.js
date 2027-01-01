@@ -204,6 +204,112 @@ export const restText = (doneAt, now) => fmtClock(restElapsedMs(doneAt, now) / 1
  *  with setCheck: false, so such a log carries values only. */
 export const setDoneResult = (ex, v) => hasSetCheck(ex) ? { done: !!v?.done } : {};
 
+/* ── block layout, cues once, sides, load unit, rest, style ──── */
+
+/* Seven optional plan fields, every one of them additive: a plan without them
+ * goes through none of the branches below and draws byte for byte what it did.
+ *   section.layout  "flat"   one expanded round drawn as a plain list
+ *   section.cues    "once"   round movements' cue / tag drawn once, above the rounds
+ *   section.rest    / exercise.rest   a reference line, text or seconds; no timer
+ *   exercise.sides  N        set rows show the total beside the per-side values
+ *   set.loadUnit    lb | kg  this set's load unit, never converted
+ *   set.loadPer     hand …   "lb/hand"
+ *   format.style    "tabata" an intervals block labelled Tabata style
+ * (section.cue, the block cue line, predates these and is unchanged.) */
+
+export const LAYOUTS = ['flat'];
+export const CUE_MODES = ['once'];
+export const FORMAT_STYLES = ['tabata'];
+export const LOAD_UNITS = ['lb', 'kg'];
+export const LOAD_PER = ['hand', 'arm', 'leg', 'side', 'bell'];
+
+const STYLE_LABEL = { tabata: 'Tabata style' };
+
+/** Whether a section draws its rounds as one flat list: layout "flat" on a
+ *  section whose rounds expand to exactly one round, and not an amrap (its
+ *  template keeps its "Each round" caption) or a display "rounds" block.
+ *  Anywhere else validation fails and the page draws the usual rounds. */
+export const isFlatLayout = sec =>
+  sec?.layout === 'flat' && isRoundsSection(sec) && !isAmrap(sec) && !isRoundsDisplay(sec) &&
+  expandRounds(sec).length === 1;
+
+/** Whether round movements show their cue once above the rounds instead of in
+ *  every round. An amrap or display "rounds" block draws its movements once
+ *  already, so there it changes nothing. */
+export const cuesOnce = sec =>
+  sec?.cues === 'once' && isRoundsSection(sec) && !isAmrap(sec) && !isRoundsDisplay(sec);
+
+/** The round movements a cues-once block lists above its rounds: each distinct
+ *  movement + coaching (tag, cue, bodyweight multiple, partition) once, in
+ *  first-seen order. Movements with none of it are left out. */
+export function onceCueMovements(sec) {
+  const seen = new Set(), out = [];
+  for (const r of expandRounds(sec)) {
+    for (const m of r.movements) {
+      if (!m.tag && !m.cue && blank(m.loadBwMult) && !describePartition(m.partition)) continue;
+      const k = JSON.stringify([m.movement, m.tag || '', m.cue || '', m.loadBwMult ?? null, m.partition ?? null]);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(m);
+    }
+  }
+  return out;
+}
+
+/** The exercise's `sides` when it is a valid count, else null. */
+export const exerciseSides = ex => isPosInt(ex?.sides) ? ex.sides : null;
+
+/** Whether a set or round movement names its own load unit or qualifier. */
+export const hasOwnLoadUnit = x => LOAD_UNITS.includes(x?.loadUnit) || LOAD_PER.includes(x?.loadPer);
+
+/** The load field's unit suffix: the set's own unit (else the plan's), plus
+ *  "/hand" and the like. "24 kg" stays kg — nothing is converted. */
+export function loadUnitText(x, units) {
+  const unit = LOAD_UNITS.includes(x?.loadUnit) ? x.loadUnit : unitsOf(units).load;
+  return LOAD_PER.includes(x?.loadPer) ? `${unit}/${x.loadPer}` : unit;
+}
+
+/** What a logged set or round movement adds so its load keeps its unit:
+ *  loadUnit / loadPer copied from the plan when it wrote them, else nothing. */
+export function loadUnitResult(x) {
+  const out = {};
+  if (LOAD_UNITS.includes(x?.loadUnit)) out.loadUnit = x.loadUnit;
+  if (LOAD_PER.includes(x?.loadPer)) out.loadPer = x.loadPer;
+  return out;
+}
+
+/** A rest reference as drawn: seconds the way spans are said (180 → "3:00",
+ *  45 → "45s"), text as written; null when unset or unusable. */
+export function restRefText(rest) {
+  if (isPosNum(rest)) return fmtSpan(rest);
+  if (typeof rest === 'string' && rest.trim()) return rest.trim();
+  return null;
+}
+
+/**
+ * The per-side line on a set row of an exercise with `sides`: the total, then
+ * the per-side amount the inputs hold — "16 (8/side)", "200 ft (100 ft/side)",
+ * "1:00 (0:30/side)". "per side" when the plan left the value to the athlete.
+ * Null for sides 1 or none.
+ */
+export function setSidesText(kind, set, sides, units) {
+  if (!(sides > 1)) return null;
+  const s = set || {};
+  const dUnit = s.distanceUnit || unitsOf(units).distance;
+  const count = v => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const dist = () => count(s.distance) ? `${s.distance * sides} ${dUnit} (${s.distance} ${dUnit}/side)` : null;
+  const reps = () => count(s.reps) ? `${s.reps * sides} (${s.reps}/side)` : null;
+  const dur = () => {
+    const sec = parseClock(s.duration);
+    return sec ? `${fmtClock(sec * sides)} (${s.duration}/side)` : null;
+  };
+  const text = kind === 'carry' ? dist() || reps()
+    : kind === 'cardio' ? dist() || dur()
+    : kind === 'time' ? dur()
+    : reps();
+  return text || 'per side';
+}
+
 /** The hint drawn under a movement name, or null when there is none. */
 export function describePartition(p) {
   if (p === 'free') return 'Partition as needed';
@@ -226,8 +332,10 @@ export const isAmrap = sec => sec?.format?.type === 'amrap';
 const DERIVED_FORMATS = ['tabata', 'emom'];
 
 // Round-movement fields copied from an exercise's first set.
-const SET_FIELDS = ['reps', 'load', 'loadType', 'loadBwMult', 'distance', 'distanceUnit', 'duration', 'pace', 'athleteFills'];
-const EXERCISE_FIELDS = ['tag', 'cue', 'link', 'partition', 'intervalSlot'];
+// loadUnit / loadPer / sides ride along only when the plan wrote them, so a
+// derived round built from a plan without them is exactly what it always was.
+const SET_FIELDS = ['reps', 'load', 'loadType', 'loadBwMult', 'loadUnit', 'loadPer', 'distance', 'distanceUnit', 'duration', 'pace', 'athleteFills'];
+const EXERCISE_FIELDS = ['tag', 'cue', 'link', 'partition', 'intervalSlot', 'sides'];
 
 /** True when the section's rounds are synthesized from its exercises: an emom
  *  or tabata with a positive format.rounds, exercises, and no rounds[] of its own. */
@@ -464,6 +572,7 @@ export function describeFormat(section) {
   const eyebrow = [
     section.type && section.type !== 'other' ? section.type : null,
     formatLabel(f.type),
+    STYLE_LABEL[f.style] || null,
     scheme || (rounds && f.type !== 'amrap' ? `${rounds} round${rounds === 1 ? '' : 's'}` : null)
   ].filter(Boolean).join(' · ').toUpperCase();
 
@@ -501,7 +610,7 @@ export function prescriptionText(m, units) {
   const dUnit = m.distanceUnit || u.distance;
   const reps = blank(m.reps) ? (m.athleteFills === 'reps' ? 'max reps' : '') : String(m.reps);
   const load = m.loadType === 'bodyweight' ? 'BW'
-    : !blank(m.load) ? String(m.load)
+    : !blank(m.load) ? (hasOwnLoadUnit(m) ? `${m.load} ${loadUnitText(m, units)}` : String(m.load))
     : !blank(m.loadBwMult) ? formatBwMult(m.loadBwMult)
     : '';
   const dist = blank(m.distance) ? '' : `${m.distance} ${dUnit}`;
@@ -860,7 +969,7 @@ function movementResult(m, v, checkOnly) {
   const kind = m.kind;
   if (kind === 'weight_reps' || kind === 'carry') {
     if (v.load === 'BW') out.loadType = 'bodyweight';
-    else out.load = num(v.load);
+    else Object.assign(out, { load: num(v.load) }, loadUnitResult(m));
     if (!blank(m.loadBwMult)) out.loadBwMult = m.loadBwMult;
   }
   if (REP_KINDS.includes(kind)) out.reps = num(v.reps);
@@ -972,7 +1081,7 @@ export function sectionNotesAndRpe(wod, notes, rpes) {
 /** What was done for one movement, as the digest writes it: "225×21", "21", "400m 1:32". */
 function movementDigest(m, v, units) {
   const dUnit = m.distanceUnit || unitsOf(units).distance;
-  const load = !blank(v.load) ? v.load : !blank(m.loadBwMult) ? `(${formatBwMult(m.loadBwMult)})` : '—';
+  const load = !blank(v.load) ? (hasOwnLoadUnit(m) && v.load !== 'BW' ? `${v.load} ${loadUnitText(m, units)}` : v.load) : !blank(m.loadBwMult) ? `(${formatBwMult(m.loadBwMult)})` : '—';
   const reps = blank(v.reps) ? '—' : v.reps;
   switch (m.kind) {
     case 'weight_reps': return `${load}×${reps}`;
@@ -1121,6 +1230,26 @@ function checkLoad(obj, at, problems) {
   if (obj.loadBwMult !== undefined && obj.loadBwMult !== null && !isPosNum(obj.loadBwMult)) {
     problems.push(`${at}: loadBwMult must be a positive number (1.5 = 1.5× bodyweight)`);
   }
+  checkLoadUnit(obj, at, problems);
+}
+
+// Per-set load unit and qualifier: a closed list each, so a typo ("kgs",
+// "hands") fails rather than drawing a unit nobody meant.
+function checkLoadUnit(obj, at, problems) {
+  if (obj.loadUnit !== undefined && !LOAD_UNITS.includes(obj.loadUnit)) {
+    problems.push(`${at}: loadUnit ${JSON.stringify(obj.loadUnit)} is not one of ${LOAD_UNITS.join(', ')}`);
+  }
+  if (obj.loadPer !== undefined && !LOAD_PER.includes(obj.loadPer)) {
+    problems.push(`${at}: loadPer ${JSON.stringify(obj.loadPer)} is not one of ${LOAD_PER.join(', ')}`);
+  }
+}
+
+// A rest reference: text, or a positive number of seconds.
+function checkRest(v, at, problems) {
+  if (v === undefined) return;
+  if (typeof v === 'number' ? !isPosNum(v) : !(typeof v === 'string' && v.trim())) {
+    problems.push(`${at}: rest must be a positive number of seconds or a non-empty string`);
+  }
 }
 
 /**
@@ -1154,6 +1283,10 @@ export function validateFormat(section, where = 'section') {
         warnings.push(`${where}.format: for_time scored as ${f.score} — did you mean amrap?`);
       }
       if (f.type === 'amrap' && f.score === 'time') warnings.push(`${where}.format: amrap scored as time — an AMRAP runs to the cap, so time is fixed`);
+      if (f.style !== undefined) {
+        if (!FORMAT_STYLES.includes(f.style)) problems.push(`${where}.format: style ${JSON.stringify(f.style)} is not one of ${FORMAT_STYLES.join(', ')}`);
+        else if (f.type !== 'intervals') warnings.push(`${where}.format: style "${f.style}" is meant for type "intervals" — on ${f.type ? `"${f.type}"` : 'no type'} it only adds a label`);
+      }
     }
   }
 
@@ -1224,6 +1357,30 @@ export function validateFormat(section, where = 'section') {
     }
   }
   if (section.cue !== undefined && typeof section.cue !== 'string') problems.push(`${where}.cue: must be a string`);
+  checkRest(section.rest, where, problems);
+
+  if (section.layout !== undefined) {
+    if (!LAYOUTS.includes(section.layout)) {
+      problems.push(`${where}.layout: ${JSON.stringify(section.layout)} is not one of ${LAYOUTS.join(', ')}`);
+    } else if (!isFlatLayout(section)) {
+      // An error, not a warning: "flat" drops the round header and its tick,
+      // which only makes sense when there is exactly one round to drop.
+      const why = !isRoundsSection(section) ? 'this section has no rounds'
+        : isAmrap(section) ? 'an amrap keeps its "Each round" template'
+        : isRoundsDisplay(section) ? 'display "rounds" ticks rounds, so it needs them'
+        : `its rounds expand to ${expandRounds(section).length}`;
+      problems.push(`${where}.layout: "flat" needs rounds that expand to exactly one round — ${why}`);
+    }
+  }
+  if (section.cues !== undefined) {
+    if (!CUE_MODES.includes(section.cues)) {
+      problems.push(`${where}.cues: ${JSON.stringify(section.cues)} is not one of ${CUE_MODES.join(', ')}`);
+    } else if (!isRoundsSection(section)) {
+      warnings.push(`${where}: cues "once" only changes round movements — this section has none, so exercises keep their cues`);
+    } else if (isAmrap(section) || isRoundsDisplay(section)) {
+      warnings.push(`${where}: cues "once" changes nothing here — this block already draws each movement once`);
+    }
+  }
 
   if (DERIVED_FORMATS.includes(f?.type) && hasExercises && !hasRoundsKey) {
     if (!isPosInt(f.rounds)) {
@@ -1252,8 +1409,11 @@ export function validateFormat(section, where = 'section') {
   (section.exercises || []).forEach((ex, j) => {
     if (!ex || typeof ex !== 'object') return;
     const at = `${where}.exercises[${j}]`;
-    for (const k of ['sides', 'checkOnly']) {
-      if (ex[k] !== undefined) warnings.push(`${at} (${ex.movement}): ${k} is a round-movement field — an exercise ignores it`);
+    if (ex.checkOnly !== undefined) warnings.push(`${at} (${ex.movement}): checkOnly is a round-movement field — an exercise ignores it`);
+    if (ex.sides !== undefined && !isPosInt(ex.sides)) problems.push(`${at} (${ex.movement}): sides must be an integer of 1 or more`);
+    checkRest(ex.rest, at, problems);
+    if (ex.rest !== undefined && isDerivedRounds(section)) {
+      warnings.push(`${at} (${ex.movement}): rest is not drawn in a derived ${f.type} — its exercises draw as rounds; put it on the section`);
     }
     const sc = setCheckProblem(ex, at);
     if (sc) problems.push(sc);
@@ -1271,6 +1431,7 @@ export function validateFormat(section, where = 'section') {
       if (set && set.loadBwMult !== undefined && set.loadBwMult !== null && !isPosNum(set.loadBwMult)) {
         problems.push(`${at}.sets[${k}]: loadBwMult must be a positive number (1.5 = 1.5× bodyweight)`);
       }
+      if (set && typeof set === 'object') checkLoadUnit(set, `${at}.sets[${k}]`, problems);
     });
   });
 
