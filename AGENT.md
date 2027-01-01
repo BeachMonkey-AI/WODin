@@ -315,7 +315,9 @@ it changes nothing, because those exercises are drawn as rounds. See
   it came from. Set it; an unsigned workout is a worse artifact.
 - `coachNote` — session context: sleep, rest days, location, niggles, how to scale. This is
   where anything situational belongs; there are no separate context fields.
-- `cue` — per-exercise coaching, one line. Yours, to them.
+- `cue` — per-exercise coaching, one line. Yours, to them. A section takes one too: the
+  block cue, drawn under the block's format header (see
+  [Block cue, layout, rest, sides and load units](#block-cue-layout-rest-sides-and-load-units)).
 - `targetRpe` — shown only as a ghost hint (`Rx 7`) on a blank field. The athlete's actual
   RPE comes back in the result. Never assume they're equal.
 
@@ -511,6 +513,82 @@ result: `optional` records only the pills switched on, `modifiers` records every
   A on odd intervals, B on even. Leave it off when every interval is the same movement.
   Outside an emom it means nothing, and `wodin validate` warns.
 
+### Block cue, layout, rest, sides and load units
+
+Seven more optional fields. Each one only changes what it says. A plan that uses none of
+them renders, digests and logs exactly as before (a test compares every shipped example
+byte for byte). None of them adds a timer: the session clock, the per-set rest count-up
+and the block stopwatch behave as they always have. See
+[`examples/schema-features.json`](examples/schema-features.json), which uses all seven.
+
+- **Block cue: `cue` on a section.** Your one line for the whole block, drawn directly
+  under the format header. For example, under `CONDITIONING · INTERVALS · 10 ROUNDS` /
+  `40s work / 20s rest × 10`:
+
+  ```json
+  "cue": "10 rounds, 40s on, 20s off, Tabata style."
+  ```
+
+- **`"layout": "flat"` on a section.** Draws a section whose rounds expand to **exactly
+  one** round as a plain list of movements. There's no `Rounds` caption, no `Round 1` /
+  `1 of 1` header and no round checkbox. Movement checkboxes stay (checklist lines
+  included), and ticking them all still closes the round, so the result is the same as
+  without it. Use it for a warm-up checklist (`circuit`, `"rounds": 1`,
+  `"display": "checklist"`, `"layout": "flat"`) or a one-round metcon. On anything else
+  (several rounds, an `amrap`, `"display": "rounds"`, or no rounds at all) `wodin validate`
+  **fails** and the page draws the usual rounds. `"flat"` is the only value; leave the
+  field out for the default.
+- **`"cues": "once"` on a section.** In a rounds section (`intervals`, `emom`, `tabata`,
+  `circuit`, `for_time`, with written or derived rounds), each movement's `tag` · `cue`
+  (plus its `loadBwMult` chip and `partition` hint) is drawn **once**, in a `Cues` list
+  above the rounds. The rounds then show only the name, dose, checkbox and inputs. Leave it
+  out and cues repeat in every round, as before. It doesn't change the result. An `amrap`
+  or `"display": "rounds"` block already draws each movement once, so there it changes
+  nothing (validate warns). `"once"` is the only value.
+- **`rest` on a section or an exercise.** A rest *reference*: text
+  (`"3+ min on heavies"`) or a number of seconds (`180` → `Rest 3:00`, `45` → `Rest 45s`).
+  It's drawn as a small `Rest …` line under the section header (after the block cue) or
+  under the exercise's cue. **Display only**: it starts no timer and records nothing. It
+  isn't `format.restSec` (which drives the header and the divider between rounds), and it
+  isn't a set's own `rest`, which is unchanged. Must be a non-empty string or a positive
+  number. In a derived tabata / emom an exercise's `rest` isn't drawn (validate warns), so
+  put it on the section.
+- **`sides` on an exercise.** An integer ≥ 1 for unilateral work, as on a round movement.
+  The set's boxes keep the **per-side** prescription, and that's what is logged. With
+  `sides` above 1, each set row also shows the total under its boxes: reps 8 →
+  `16 (8/side)`, a 100 ft carry → `200 ft (100 ft/side)`, a 0:30 hold → `1:00 (0:30/side)`.
+  If the plan leaves the value to the athlete, the row says `per side`. `1` adds nothing.
+  Each of the exercise's log entries carries `sides`, and the digest writes `8/side`.
+- **`loadUnit` on a set** (or a round movement) — `"lb"` or `"kg"`, overriding
+  `units.load` for that set alone. It's the load box's suffix (`24 kg`), and the number is
+  **never converted**. **`loadPer`** qualifies the load: `"hand"`, `"arm"`, `"leg"`,
+  `"side"` or `"bell"`, so a set reads `40 lb/hand`, meaning that load in each hand, not the
+  total. Both are copied into the set's log entry (and a round movement's result) when given,
+  so a logged `24` stays 24 kg. Other values fail `wodin validate`.
+- **`"style": "tabata"` on a format.** For `"type": "intervals"`: the header reads
+  `CONDITIONING · INTERVALS · TABATA STYLE · 10 ROUNDS`. You get the Tabata label without
+  the strict `tabata` type, which derives rounds from exercises and implies 20s/10s × 8. It
+  changes nothing else. `"tabata"` is the only value, and validate warns on other types.
+
+```json
+{
+  "id": "conditioning", "name": "Conditioning", "type": "conditioning",
+  "format": { "type": "intervals", "style": "tabata", "rounds": 10, "workSec": 40, "restSec": 20, "score": "none" },
+  "cue": "10 rounds, 40s on, 20s off, Tabata style.",
+  "cues": "once",
+  "rounds": [{ "movements": [
+    { "movement": "Kettlebell swing", "kind": "weight_reps", "load": 24, "loadUnit": "kg",
+      "reps": null, "athleteFills": "reps", "tag": "Hinge", "cue": "Snap the hips; bell floats to chest height." },
+    { "movement": "Burpee", "kind": "reps", "reps": null, "athleteFills": "reps", "cue": "Step back if the pace drops." }
+  ] }]
+}
+```
+
+```json
+{ "movement": "Bulgarian split squat", "kind": "weight_reps", "sides": 2, "rest": 90,
+  "sets": [ { "reps": 8, "load": 30, "loadPer": "hand" }, { "reps": 8, "load": 30, "loadPer": "hand" } ] }
+```
+
 ### RPE: `rpe` and `benchmark`
 
 Girls and heroes are max effort by definition — asking the athlete to rate Murph is noise.
@@ -554,6 +632,7 @@ Pick by the shape of the work, not its name. Every row is a section of
 | An accessory circuit, not a test | `circuit` + `rounds[]`, no `benchmark` | L · Circuit |
 | A warm-up or cool-down ticked off line by line | `circuit`, `"rounds": 1`, `"display": "checklist"`; `sets` / `sides` for the dose | `lower-b-warmup-checklist.json` |
 | A metcon shown as one Rx, ticked round by round | `for_time` + `rounds[]`, `"display": "rounds"`; section `cue` for your note | `metcon-rounds.json` |
+| A one-round warm-up as a plain list; Tabata-style intervals with cues shown once; per-side, kg and per-hand sets; rest references | `"layout": "flat"`, `"cues": "once"`, `format.style`, exercise `sides`, set `loadUnit` / `loadPer`, `rest` | `schema-features.json` |
 **Exercises or rounds?** A list of movements each done for *sets* (or once, in order, like a
 chipper) is `exercises[]`. A short list of movements *repeated as passes* is `rounds[]`.
 Tabata and EMOM are the exception: write the exercise once and `format.rounds` makes the
@@ -778,6 +857,12 @@ the plan so the prescription travels next to the load actually used. `sets` and 
 copied the same way when the plan gave them; the values are then per set (and per side). A
 check-only line has no value fields at all — `{ "movement", "done", "checkOnly": true }`
 plus any `sets` / `sides` — because it never asked for them; read `done` as the answer.
+
+`loadUnit` / `loadPer` are copied onto a log entry (or a round movement) when the plan's set
+named them: read `load` in that unit (`24` + `"loadUnit": "kg"` is 24 kg, never converted),
+and per hand / arm / leg / side / bell when `loadPer` is present. An exercise's `sides` is
+copied onto each of its log entries; its reps, distance or duration are then per side.
+Absent keys mean what they always did: the plan's `units.load`, one side.
 
 #### The result, per format
 

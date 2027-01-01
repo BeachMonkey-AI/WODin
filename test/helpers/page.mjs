@@ -59,6 +59,12 @@ export async function openPage(wod, { storage = new Map() } = {}) {
     tick(data, checked, extra = {}) {
       fire(app, 'change', { id: '', value: '', checked, dataset: data, classList: { toggle() {} }, ...extra });
     },
+    /** A click, as the page's click delegate sees it. `id` is the target's id;
+     *  `hooks` maps a data-* selector ("[data-sw]") to the dataset that
+     *  element carries, so target.closest(selector) finds it. */
+    click({ id = '', hooks = {} } = {}) {
+      fire(app, 'click', { id, closest: s => hooks[s] ? { dataset: hooks[s] } : null });
+    },
     /** Opens the submit sheet and returns the digest it shows. */
     digest() {
       fire(app, 'click', { id: 'log', closest: () => null });

@@ -183,7 +183,8 @@ test('validate: warns where the new fields change nothing', () => {
   assert.match(warnings({ name: 'x', display: 'checklist', exercises }).join(), /only changes round movements/);
   assert.match(warnings({ name: 'x', format: { type: 'amrap', capSec: 600 }, display: 'checklist',
     rounds: circuit({}).rounds }).join(), /amrap changes nothing/);
-  assert.match(warnings({ name: 'x', exercises: [{ ...exercises[0], sides: 2 }] }).join(), /sides is a round-movement field/);
+  // Exercise `sides` is a real field now (per-side totals on set rows), so it no longer warns.
+  assert.doesNotMatch(warnings({ name: 'x', exercises: [{ ...exercises[0], sides: 2 }] }).join(), /sides/);
   assert.match(warnings({ name: 'x', exercises: [{ ...exercises[0], checkOnly: true }] }).join(), /checkOnly is a round-movement field/);
 });
 

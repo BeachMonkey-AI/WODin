@@ -22,7 +22,9 @@ import {
   showSectionRpe, showExerciseRpe, showSessionRpe, sessionRpeResult, sessionRpeText,
   timerElapsedMs, timerStart, timerPause, timerReset, timerSetMs,
   hasSetCheck, checkSetState, setValuesOnly, restSetKey, restText, setDoneResult,
-  sendLabels
+  sendLabels,
+  isFlatLayout, cuesOnce, onceCueMovements, exerciseSides, setSidesText,
+  hasOwnLoadUnit, loadUnitText, loadUnitResult, restRefText
 } from './format.js';
 
 // Replaced by scripts/build.mjs with the same content hash the service worker
@@ -301,19 +303,22 @@ function field({ id, val, unit, ph, mode, cls, attrs, label }) {
 /* The inputs for one kind of entry, shared by set rows and round movements so
  * a round's kettlebell swing looks and types exactly like a set of them.
  * `fid(prop)` names each input; `extra(prop)` adds its data-* hooks. */
-function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {} }) {
+// `loadUnit` is the set's own load suffix ("kg", "lb/hand") when the plan
+// names one; otherwise the plan's units.load, exactly as before.
+function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {}, loadUnit }) {
   const f = (prop, o) => field({ id: fid(prop), val: v[prop], attrs: extra(prop), label: label(prop),
     ...o, mode: timeMode(prop, o.mode) });
+  const lu = loadUnit || unitOf('load');
   if (kind === 'weight_reps') {
     const bw = v.load === 'BW';
-    return f('load', { unit: bw ? '' : unitOf('load'), ph: unitOf('load'), cls: bw ? 'bw' : '' })
+    return f('load', { unit: bw ? '' : lu, ph: lu, cls: bw ? 'bw' : '' })
       + `<span class="times">×</span>`
       + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps });
   }
   if (kind === 'reps') return f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps });
   if (kind === 'time') return f('duration', { unit: 'mm:ss', ph: '0:00' });
   if (kind === 'carry') {
-    return f('load', { unit: unitOf('load') })
+    return f('load', { unit: lu })
       + `<span class="times">×</span>`
       + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps })
       + f('distance', { unit: dUnit });
@@ -332,6 +337,14 @@ const partitionHint = p => {
   return t ? `<p class="part">${esc(t)}</p>` : '';
 };
 const bwChip = mult => mult == null ? '' : `<span class="bwx">${esc(formatBwMult(mult))}</span>`;
+// A set's or round movement's own load suffix, or undefined for the plan default.
+const ownLoadUnit = x => hasOwnLoadUnit(x) ? loadUnitText(x, WOD.units) : undefined;
+// The rest reference under a section header or an exercise cue: display only,
+// no timer. Empty when the plan gives none, so nothing new is drawn.
+const restRef = rest => {
+  const t = restRefText(rest);
+  return t ? `<p class="rest-ref"><span class="rest-k">Rest</span> ${esc(t)}</p>` : '';
+};
 // The A / B chip before a movement in an emom; empty everywhere else.
 const slotChip = (sec, x) => sec?.format?.type === 'emom' && x.intervalSlot
   ? `<span class="slot" aria-label="Interval ${esc(x.intervalSlot)}">${esc(x.intervalSlot)}</span>` : '';
@@ -426,7 +439,7 @@ function renderSection(sec) {
   const exercises = isDerivedRounds(sec) ? [] : (sec.exercises || []);
   return `
     <div class="sec-head">${esc(sec.name)}</div>
-    ${renderFormatHead(sec)}${sec.cue ? `<p class="cue sec-cue">${esc(sec.cue)}</p>` : ''}
+    ${renderFormatHead(sec)}${sec.cue ? `<p class="cue sec-cue">${esc(sec.cue)}</p>` : ''}${restRef(sec.rest)}
     ${renderScalePills(sec)}
     ${isRoundsSection(sec) ? renderRounds(sec) : ''}
     ${exercises.map(ex => renderEx(ex, sec)).join('')}
@@ -484,6 +497,18 @@ function renderRounds(sec) {
   const f = sec.format || {};
   const rest = (f.type === 'for_time' || f.type === 'circuit') && f.restSec > 0
     ? `<div class="round-rest"><span>Rest ${esc(fmtSpan(f.restSec))}</span></div>` : '';
+  // cues "once": each movement's coaching above the rounds, none inside them.
+  const once = cuesOnce(sec);
+  const cues = once ? renderCuesOnce(sec) : '';
+
+  // layout "flat": the one round's movements as a plain list — no caption, no
+  // round header or tick. Movement ticks still close the round (format.js).
+  if (isFlatLayout(sec)) {
+    const rs = states[0] || { movements: [] };
+    return `${cues}<div class="rounds rounds-flat">
+    <div class="round-body">${rounds[0].movements.map((m, j) => renderMovement(sec, 0, j, m, rs.movements[j] || {}, once)).join('')}</div>
+  </div>`;
+  }
 
   const blocks = rounds.map((r, i) => {
     const rs = states[i] || { movements: [] };
@@ -504,18 +529,37 @@ function renderRounds(sec) {
         </label>
       </div>
       ${open
-        ? `<div class="round-body">${r.movements.map((m, j) => renderMovement(sec, i, j, m, rs.movements[j] || {})).join('')}</div>`
+        ? `<div class="round-body">${r.movements.map((m, j) => renderMovement(sec, i, j, m, rs.movements[j] || {}, once)).join('')}</div>`
         : `<p class="round-sum">${esc(roundSummary(r, WOD.units))}</p>`}
     </div>`;
   });
 
-  return `<div class="rounds">
+  return `${cues}<div class="rounds">
     <div class="rounds-cap">Rounds</div>
     ${blocks.join(rest)}
   </div>`;
 }
 
-function renderMovement(sec, i, j, m, v) {
+// The cues of a cues-once block, drawn once above its rounds: name, then the
+// tag · cue line, bodyweight chip and partition hint the rounds no longer repeat.
+function renderCuesOnce(sec) {
+  const rows = onceCueMovements(sec).map(m => `
+      <div class="mv rx">
+        <div class="mv-top">
+          ${slotChip(sec, m)}<a class="mv-name" href="${esc(formLink(m))}" target="_blank" rel="noopener">${esc(m.movement)}${ICON.ext}</a>
+        </div>
+        ${cueLine(m, bwChip(m.loadBwMult))}
+        ${partitionHint(m.partition)}
+      </div>`).join('');
+  return rows ? `<div class="rounds cues-once">
+    <div class="rounds-cap">Cues</div>
+    <div class="round open template"><div class="round-body">${rows}</div></div>
+  </div>` : '';
+}
+
+// `once`: the section shows cues once above its rounds, so this line draws no
+// cue, chip or partition hint of its own.
+function renderMovement(sec, i, j, m, v, once = false) {
   const ref = `${esc(sec.id)}:${i}:${j}`;
   // A check-only line (display "checklist", or checkOnly) draws no inputs:
   // name, dose, cue and the tick. Its note is the section's one block note.
@@ -526,7 +570,8 @@ function renderMovement(sec, i, j, m, v) {
     label: prop => `${m.movement}, round ${i + 1}, ${prop}`,
     dUnit: m.distanceUnit || unitOf('distance'),
     pace: m.pace,
-    ph: { reps: m.athleteFills === 'reps' && (m.reps == null || m.reps === '') ? 'max' : '' }
+    ph: { reps: m.athleteFills === 'reps' && (m.reps == null || m.reps === '') ? 'max' : '' },
+    loadUnit: ownLoadUnit(m)
   });
   // "2 × 0:45" beside the name, only when the plan gives sets or sides.
   const dose = doseText(m, WOD.units);
@@ -545,8 +590,8 @@ function renderMovement(sec, i, j, m, v) {
                aria-label="${esc(m.movement)}, round ${i + 1}, done">
       </label>
     </div>
-    ${cueLine(m, bwChip(m.loadBwMult))}
-    ${partitionHint(m.partition)}
+    ${once ? '' : cueLine(m, bwChip(m.loadBwMult))}
+    ${once ? '' : partitionHint(m.partition)}
     ${body}
   </div>`;
 }
@@ -730,7 +775,7 @@ function renderEx(ex, sec) {
       ${slot}<a class="ex-name" href="${esc(formLink(ex))}" target="_blank" rel="noopener">${esc(ex.movement)}${ICON.ext}</a>
       <label class="skip"><input type="checkbox" data-skip="${ex.id}" ${skipped ? 'checked' : ''}>Skip</label>
     </div>
-    ${(ex.tag || ex.cue) ? `<p class="cue">${ex.tag ? `<span class="tag">${esc(ex.tag)}</span> · ` : ''}${esc(ex.cue || '')}</p>` : ''}
+    ${(ex.tag || ex.cue) ? `<p class="cue">${ex.tag ? `<span class="tag">${esc(ex.tag)}</span> · ` : ''}${esc(ex.cue || '')}</p>` : ''}${restRef(ex.rest)}
     ${partitionHint(ex.partition)}
     <div class="sets ${added.length ? 'has-added' : ''}${check ? ' has-check' : ''}">
       ${rows.join('')}
@@ -757,7 +802,12 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
   const kind = set.kind || ex.kind || 'weight_reps';
   const dUnit = set.distanceUnit || unitOf('distance');
 
-  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace });
+  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace, loadUnit: ownLoadUnit(set) });
+
+  // Exercise `sides`: the inputs hold the per-side prescription; this line
+  // under them gives the total — "16 (8/side)". Nothing when sides is absent or 1.
+  const sidesText = setSidesText(kind, set, exerciseSides(ex), WOD.units);
+  const sidesLine = sidesText ? `<span class="set-sides">${esc(sidesText)}</span>` : '';
 
   // Only added sets can be removed — a prescribed set is part of the plan and stays
   // on the page; Skip is what records that it wasn't done.
@@ -780,7 +830,7 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
   return `<div class="set k-${kind}${check && v.done ? ' done' : ''}" data-set="${k}">
     <span class="set-n ${set._added ? 'added' : ''}">Set ${n}${set.loadBwMult != null ? bwChip(set.loadBwMult) : ''}</span>
     ${mid}
-    ${del}${tick}${restLine}
+    ${del}${tick}${sidesLine}${restLine}
   </div>`;
 }
 
@@ -1258,11 +1308,15 @@ function setValues(ex, set) {
   const v = S.sets[ex.id + '.' + set.id] || {};
   const kind = set.kind || ex.kind || 'weight_reps';
   const dUnit = set.distanceUnit || unitOf('distance');
+  // A set's own load unit and the exercise's sides travel into the digest, so
+  // "24 kg×10" is never read as lb. Both are '' for a plan without them.
+  const lu = v.load && v.load !== 'BW' && hasOwnLoadUnit(set) ? ' ' + loadUnitText(set, WOD.units) : '';
+  const side = exerciseSides(ex) > 1 ? '/side' : '';
 
-  if (kind === 'weight_reps') return `${v.load || '—'}×${v.reps || '—'}`;
-  if (kind === 'reps')        return `${v.reps || '—'}`;
-  if (kind === 'time')        return `${v.duration || '—'}`;
-  if (kind === 'carry')       return `${v.load || '—'}×${v.reps || '—'} ${v.distance || '—'}${dUnit}`;
+  if (kind === 'weight_reps') return `${v.load || '—'}${lu}×${v.reps || '—'}${side}`;
+  if (kind === 'reps')        return `${v.reps || '—'}${side}`;
+  if (kind === 'time')        return `${v.duration || '—'}${side}`;
+  if (kind === 'carry')       return `${v.load || '—'}${lu}×${v.reps || '—'} ${v.distance || '—'}${dUnit}${side}`;
   if (kind === 'cardio')      return `${v.pace || '—'} pace / ${v.distance || '—'}${dUnit} / ${v.duration || '—'}`;
   return '';
 }
@@ -1335,8 +1389,9 @@ function buildResult() {
 
       if (kind === 'weight_reps' || kind === 'carry') {
         if (v.load === 'BW') entry.loadType = 'bodyweight';
-        else entry.load = num(v.load);
+        else Object.assign(entry, { load: num(v.load) }, loadUnitResult(set));
       }
+      if (exerciseSides(ex)) entry.sides = ex.sides;
       if (kind === 'weight_reps' || kind === 'reps' || kind === 'carry') entry.reps = num(v.reps);
       if (kind === 'carry')  entry.distance = num(v.distance);
       if (kind === 'cardio') { entry.distance = num(v.distance); entry.pace = v.pace || null; }

@@ -444,6 +444,29 @@ h2 {
 
 .part { margin: 2px 0 0; font-size: 12.5px; color: var(--faint); font-style: italic; }
 
+/* Rest reference (section / exercise `rest`): a quiet line, display only —
+   no clock. The "Rest" key takes the eyebrow face so it scans as a label. */
+.rest-ref { margin: 3px 0 0; font-size: 12.5px; color: var(--faint); }
+.rest-k {
+  font-family: var(--fd); font-weight: 600; font-size: 11px;
+  letter-spacing: .12em; text-transform: uppercase; color: var(--dim);
+}
+
+/* Exercise `sides`: the total under a set row's per-side boxes. Its own grid
+   row, under the inputs rather than the "Set n" column. */
+.set-sides {
+  grid-column: 2 / -1;
+  margin-top: -4px;
+  font-family: var(--fm); font-size: 11.5px; color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* layout "flat": one round drawn as a plain list — no round header, no rail. */
+.rounds-flat .round-body { margin: 0; padding-left: 0; border-left: 0; }
+
+/* cues "once": the coaching above the rounds, read-only like a template. */
+.cues-once + .rounds { margin-top: 10px; }
+
 /* Rounds are a tree: round header, then its movements indented under a lime
    rule that starts at the round's dot. A collapsed round is one line. */
 .rounds { margin-top: 14px; }
