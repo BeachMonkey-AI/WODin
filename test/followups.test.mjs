@@ -619,3 +619,110 @@ test('4 the schemas declare roundDisplay, optional, and the rule against amrap /
   assert.deepEqual(rule.then.properties.format.properties.type, { not: { const: 'amrap' } });
   JSON.parse(read('schema/result.schema.json'));
 });
+
+/* ── 5. a three-field carry with a long load unit ───────────── */
+// Review follow-up: {"load":60,"loadPer":"hand","reps":2,"distance":50,
+// "distanceUnit":"ft"} on a carry that asks reps. The load stacked, but the
+// reps box (68px at 390, with the default set tick) kept its inline "reps"
+// suffix, whose padding left ~1px for the 2. Such a row now goes u-tight:
+// every unit stacks and the columns lean toward the values.
+
+const tightSet = { load: 60, loadPer: 'hand', reps: 2, distance: 50, distanceUnit: 'ft' };
+
+test('5 exercise carry, 60 lb/hand × 2 × 50 ft: a tight row, every value drawn with its stacked unit', async () => {
+  for (const sides of [undefined, 2]) {
+    const sec = carryEx([clone(tightSet), clone(tightSet)]);
+    if (sides) sec.exercises[0].sides = sides;
+    const storage = new Map();
+    const page = await openPage(wodOf(sec), { storage });
+    page.click({ hooks: { '[data-add]': { add: 'fc' } } });
+    const html = exHtml(page.html(), 'fc');
+    assert.equal(count(html, 'class="set k-carry u-tight'), 3, 'both prescribed rows and the added one');
+    for (const s of ['s1', 's2', 'a1']) {
+      assert.match(fieldOf(html, `fc.${s}-load`), /^<label class="field u-stack"[\s\S]*value="60"[\s\S]*>lb\/hand</);
+      assert.match(fieldOf(html, `fc.${s}-reps`), /^<label class="field u-stack"[\s\S]*value="2"[\s\S]*>reps</);
+      assert.match(fieldOf(html, `fc.${s}-distance`), /^<label class="field u-stack"[\s\S]*value="50"[\s\S]*>ft</);
+    }
+    if (sides) assert.equal(count(html, '<span class="set-sides">'), 3, 'sides line still drawn');
+    const r = await (await openPage(wodOf(sec), { storage })).result();
+    for (const s of ['s1', 's2']) {
+      const e = r.log[`fc.${s}`];
+      assert.equal(e.load, 60); assert.equal(e.loadPer, 'hand'); assert.equal(e.reps, 2); assert.equal(e.distance, 50);
+      assert.equal(e.asPlanned, true);
+    }
+  }
+});
+
+test('5 one long-unit set tightens every row of the exercise, so the columns stay aligned', async () => {
+  const html = exHtml((await openPage(wodOf(carryEx([{ load: 50, reps: 2, distance: 40 }, clone(tightSet)])))).html(), 'fc');
+  assert.equal(count(html, 'class="set k-carry u-tight'), 2);
+  assert.match(fieldOf(html, 'fc.s1-load'), /^<label class="field u-stack"[\s\S]*value="50"[\s\S]*>lb</);
+});
+
+test('5 loadUnit alone, or a carry without reps, does not tighten', async () => {
+  for (const sets of [
+    [{ load: 24, loadUnit: 'kg', reps: 2, distance: 40 }],
+    [{ load: 50, reps: 2, distance: 40 }],
+    [{ load: 60, loadPer: 'hand', distance: 50 }]
+  ]) {
+    const html = exHtml((await openPage(wodOf(carryEx(sets)))).html(), 'fc');
+    assert.equal(count(html, 'u-tight'), 0, JSON.stringify(sets));
+  }
+});
+
+test('5 round-movement carry with a long unit and reps: a tight row, open and collapsed', async () => {
+  for (const extra of [{ loadPer: 'hand' }, { loadUnit: 'kg', loadPer: 'bell' }]) {
+    const m = { movement: 'Farmer carry', kind: 'carry', ...tightSet, ...extra };
+    const sec = { id: 'c', name: 'C', format: { type: 'circuit', rounds: 3 }, rounds: [{ movements: [m] }] };
+    const page = await openPage(wodOf(sec));
+    assert.match(page.html(), /<div class="mv-fields k-carry u-tight">/);
+    for (const [p, val] of [['load', 60], ['reps', 2], ['distance', 50]]) {
+      assert.match(fieldOf(page.html(), `rm-c-0-0-${p}`), new RegExp(`^<label class="field u-stack"[\\s\\S]*value="${val}"`));
+    }
+    page.click({ hooks: { '[data-round-toggle]': { roundToggle: 'c:2' } } });
+    assert.match(fieldOf(page.html(), 'rm-c-1-0-reps'), /value="2"/);
+  }
+  const plain = { id: 'c', name: 'C', format: { type: 'circuit', rounds: 1 },
+    rounds: [{ movements: [{ movement: 'Farmer carry', kind: 'carry', load: 50, reps: 2, distance: 40 }] }] };
+  assert.equal(count((await openPage(wodOf(plain))).html(), 'u-tight'), 0);
+});
+
+test('5 no baseline example draws a tight row', async () => {
+  for (const f of BASELINE_EXAMPLES) {
+    assert.equal(count((await openPage(JSON.parse(read('examples/' + f)))).html(), 'u-tight'), 0, f);
+  }
+});
+
+test('5 css: the old grid left the reps 2 about 1px at 390px with the set tick', () => {
+  const w = colWidth(decl('.sets.has-check .set.k-carry', 'grid-template-columns'), 390 - 2 * wrapPad, setGap, 3);
+  assert.ok(Math.abs(w - 68) < 1, `reps box ${w.toFixed(1)}px, as measured`);
+  const inlinePad = 11 + 4 * 9 + 20; // left 11, right --uw:4ch ("reps") + 20
+  assert.ok(w - inlinePad < 2, 'nothing left for the value');
+});
+
+test('5 css: at 320–390 px every value in a tight carry row has room, with its corner unit', () => {
+  const [, , pr, pl] = ((p => p.length === 4 ? p : [p[0], p[1] ?? p[0], p[2] ?? p[0], p[3] ?? p[1] ?? p[0]])(decl('.field.u-stack input', 'padding').split(/\s+/))).map(px);
+  const unitRight = px(decl('.field.u-stack .unit', 'right'));
+  const unitFont = px(decl('.field.u-stack .unit', 'font-size'));
+  const digitW = 0.6 * 16;
+  // [name, digits the value needs, longest unit it carries]
+  const FIELDS = [['load', 3, 'lb/hand'], ['reps', 2, 'reps'], ['distance', 3, 'ft']];
+  const setGrids = ['.set.k-carry.u-tight', '.sets.has-added .set.k-carry.u-tight',
+    '.sets.has-check .set.k-carry.u-tight', '.sets.has-check.has-added .set.k-carry.u-tight'];
+  for (const g of setGrids) assert.equal(columns(decl(g, 'grid-template-columns'))[0].px, 40, g);
+  for (const vw of [320, 360, 390]) {
+    const inner = vw - 2 * wrapPad;
+    const mvTpl = decl('.mv-fields.k-carry.u-tight', 'grid-template-columns');
+    const boxes = [
+      ...setGrids.map(g => [g, [1, 3, 4].map(i => colWidth(decl(g, 'grid-template-columns'), inner, setGap, i))]),
+      ['.mv-fields.k-carry.u-tight', [0, 2, 3].map(i => colWidth(mvTpl, inner - rail - badge, mvGap, i))]
+    ];
+    for (const [g, ws] of boxes) {
+      FIELDS.forEach(([name, digits, unit], i) => {
+        const w = ws[i];
+        assert.ok(w - pl - pr >= digits * digitW, `${vw}px ${g} ${name}: ${(w - pl - pr).toFixed(1)}px for ${digits} digits`);
+        assert.ok(unit.length * 0.55 * unitFont + unitRight <= w, `${vw}px ${g} ${name}: unit ${unit} fits ${w.toFixed(1)}px`);
+      });
+    }
+  }
+});

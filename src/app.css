@@ -280,6 +280,15 @@ h2 {
 .sets.has-added .set.k-carry.no-reps           { grid-template-columns: 40px 1fr 9px 1fr 28px; }
 .sets.has-check .set.k-carry.no-reps           { grid-template-columns: 40px 1fr 9px 1fr 30px; }
 .sets.has-check.has-added .set.k-carry.no-reps { grid-template-columns: 40px 1fr 9px 1fr 28px 30px; }
+/* A three-field carry with a long load unit ("lb/hand"): every field stacks
+   its unit (u-stack), so the columns can be rebalanced toward the values —
+   the reps box is two digits, load and distance three. Without this the
+   inline "reps" suffix's padding took all of a 68px box at 390px. Only
+   drawn when the plan names such a unit, so no existing plan changes. */
+.set.k-carry.u-tight                          { grid-template-columns: 40px 1.2fr 9px .8fr 1fr; }
+.sets.has-added .set.k-carry.u-tight           { grid-template-columns: 40px 1.2fr 9px .8fr 1fr 28px; }
+.sets.has-check .set.k-carry.u-tight           { grid-template-columns: 40px 1.2fr 9px .8fr 1fr 30px; }
+.sets.has-check.has-added .set.k-carry.u-tight { grid-template-columns: 40px 1.2fr 9px .8fr 1fr 28px 30px; }
 /* The 44px hit area, trimmed back to the 30px column like .check elsewhere. */
 .set .check { justify-self: end; margin: -7px -8px -7px -6px; }
 .set.done .set-n { color: var(--dim); }
@@ -616,6 +625,7 @@ h2 {
 .mv-fields.k-weight_reps { grid-template-columns: 1.25fr 10px 1fr; }
 .mv-fields.k-carry       { grid-template-columns: 1.05fr 9px .82fr 1fr; }
 .mv-fields.k-carry.no-reps { grid-template-columns: 1fr 9px 1fr; }
+.mv-fields.k-carry.u-tight { grid-template-columns: 1.2fr 9px .8fr 1fr; }
 .mv-fields.k-reps,
 .mv-fields.k-time        { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 .mv-fields.k-cardio      { grid-template-columns: 1.15fr .78fr 1.15fr; }

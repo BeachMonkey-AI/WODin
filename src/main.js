@@ -308,8 +308,10 @@ function field({ id, val, unit, ph, mode, cls, attrs, label }) {
 // names one; otherwise the plan's units.load, exactly as before. A long one
 // ("lb/hand") takes the u-stack class so the number is never clipped — see
 // stacksLoadUnit. `noReps`: a carry the plan asked no reps of draws load ×
-// distance only (see carryAsksReps).
-function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {}, loadUnit, noReps = false }) {
+// distance only (see carryAsksReps). `tight`: a three-field carry row that
+// carries a long load unit (see tightCarry) — every field stacks its unit, so
+// reps and distance get their box back too, and the row takes the u-tight grid.
+function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {}, loadUnit, noReps = false, tight = false }) {
   const f = (prop, o) => field({ id: fid(prop), val: v[prop], attrs: extra(prop), label: label(prop),
     ...o, mode: timeMode(prop, o.mode) });
   const lu = loadUnit || unitOf('load');
@@ -326,6 +328,12 @@ function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, p
     return f('load', { unit: lu, cls: stack })
       + `<span class="times">×</span>`
       + f('distance', { unit: dUnit });
+  }
+  if (kind === 'carry' && tight) {
+    return f('load', { unit: lu, cls: 'u-stack' })
+      + `<span class="times">×</span>`
+      + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps, cls: 'u-stack' })
+      + f('distance', { unit: dUnit, cls: 'u-stack' });
   }
   if (kind === 'carry') {
     return f('load', { unit: lu, cls: stack })
@@ -349,6 +357,13 @@ const partitionHint = p => {
 const bwChip = mult => mult == null ? '' : `<span class="bwx">${esc(formatBwMult(mult))}</span>`;
 // A set's or round movement's own load suffix, or undefined for the plan default.
 const ownLoadUnit = x => hasOwnLoadUnit(x) ? loadUnitText(x, WOD.units) : undefined;
+// A carry that draws load, reps AND distance with a long load unit ("lb/hand")
+// has no room for the usual inline units: reps' own padding ate its whole box.
+// Such a row goes tight (u-tight grid, every unit stacked). Decided over all
+// of `xs` — an exercise's sets, or one round movement — so rows stay aligned.
+// Never true without a long unit, so existing plans draw exactly as before.
+const tightCarry = (kind, noReps, xs) =>
+  kind === 'carry' && !noReps && xs.some(x => stacksLoadUnit(ownLoadUnit(x)));
 // The rest reference under a section header or an exercise cue: display only,
 // no timer. Empty when the plan gives none, so nothing new is drawn.
 const restRef = rest => {
@@ -576,8 +591,9 @@ function renderMovement(sec, i, j, m, v, once = false) {
   // name, dose, cue and the tick. Its note is the section's one block note.
   const checkOnly = isCheckOnly(sec, m);
   const noReps = carryHidesReps(m.kind, carryAsksReps(m));
+  const tight = tightCarry(m.kind, noReps, [m]);
   const fields = checkOnly ? '' : kindFields(m.kind, v, {
-    noReps,
+    noReps, tight,
     fid: prop => `rm-${sec.id}-${i}-${j}-${prop}`,
     extra: prop => `data-rm="${ref}" data-prop="${prop}"`,
     label: prop => `${m.movement}, round ${i + 1}, ${prop}`,
@@ -591,7 +607,7 @@ function renderMovement(sec, i, j, m, v, once = false) {
   // sets = N draws ONE row of boxes plus a ×N badge, not N rows: the values
   // are per set and apply to every set, and the line keeps its one tick.
   const sets = movementSets(m);
-  const row = `<div class="mv-fields k-${esc(m.kind)}${noReps ? ' no-reps' : ''}">${fields}</div>`;
+  const row = `<div class="mv-fields k-${esc(m.kind)}${noReps ? ' no-reps' : ''}${tight ? ' u-tight' : ''}">${fields}</div>`;
   const body = checkOnly ? ''
     : sets > 1 ? `<div class="mv-fields-x">${row}<span class="mv-x" aria-label="Each of ${sets} sets">×${sets}</span></div>`
     : row;
@@ -849,7 +865,8 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
   // A carry the plan asked no reps of draws load × distance (one decision per
   // exercise, so its rows stay aligned); see carryAsksReps.
   const noReps = carryHidesReps(kind, exerciseCarryAsksReps(ex));
-  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace, loadUnit: ownLoadUnit(set), noReps });
+  const tight = tightCarry(kind, noReps, ex.sets);
+  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace, loadUnit: ownLoadUnit(set), noReps, tight });
 
   // Exercise `sides`: the inputs hold the per-side prescription; this line
   // under them gives the total — "16 (8/side)". Nothing when sides is absent or 1.
@@ -874,7 +891,7 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
     ? `<span class="set-rest" data-rest-at="${v.doneAt}" role="timer" aria-label="Rest since set ${n}">${restText(v.doneAt, Date.now())}</span>`
     : '';
 
-  return `<div class="set k-${kind}${noReps ? ' no-reps' : ''}${check && v.done ? ' done' : ''}" data-set="${k}">
+  return `<div class="set k-${kind}${noReps ? ' no-reps' : ''}${tight ? ' u-tight' : ''}${check && v.done ? ' done' : ''}" data-set="${k}">
     <span class="set-n ${set._added ? 'added' : ''}">Set ${n}${set.loadBwMult != null ? bwChip(set.loadBwMult) : ''}</span>
     ${mid}
     ${del}${tick}${sidesLine}${restLine}

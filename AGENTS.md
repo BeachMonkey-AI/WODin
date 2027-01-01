@@ -163,6 +163,10 @@ To *drive* WODin (write a workout, read a result), read [`AGENT.md`](AGENT.md) i
   nothing in a 94px box (the value was in the DOM the whole time). Units of 4+ chars
   (only a plan's own `loadPer`) get `u-stack`: the unit moves to the top-right corner and the
   padding stops using `--uw`. `test/followups.test.mjs` checks the geometry at 320/390px.
+  A carry that draws reps too goes further (`tightCarry` → row class `u-tight`): the
+  inline "reps" suffix alone left ~1px in a 68px box, so *every* field in that row
+  stacks and the grid is rebalanced to `1.2fr 9px .8fr 1fr`. Decided per exercise (any
+  set) so rows stay aligned, per movement for rounds. Never drawn without a long unit.
 - **The cues-once list is plain lines.** `.cues-once .round.template .round-body` drops
   the rail and indent; the AMRAP / display "rounds" templates keep theirs.
 - **Round movements are never written to `log`.** `log` stays sets-only (`"exId.setId"`) so
