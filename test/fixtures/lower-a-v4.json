@@ -1,0 +1,284 @@
+{
+  "schema": "wodin/wod@1",
+  "workoutId": "2027-01-01-lower-a-v4",
+  "date": "2027-01-01",
+  "athleteTitle": "Odin's WOD",
+  "coach": "Fuse",
+  "title": "MC09 — Lower A (Squat, Build)",
+  "program": "Plan Oct 2026 · C2 W3 MC09",
+  "estDuration": "~70 min",
+  "targetRpe": 8,
+  "rpe": "hide",
+  "coachNote": "Wave 3 Build, mini-cycle 1 of 3, squat day. Last heavy squat you worked was the Peak rescue at 185×3; now it's 8s at 170, trading load for reps to build the base for the next climb. Split squats move to front-foot-elevated. If 170 reads a 6, take one more top set at about 185. Never a third. Tell me how the split squat lands, it sets the next load. Water whenever. See you tomorrow.",
+  "units": {
+    "load": "lb",
+    "distance": "m"
+  },
+  "sections": [
+    {
+      "id": "warmup",
+      "name": "Warm-up",
+      "type": "warmup",
+      "format": {
+        "type": "circuit",
+        "rounds": 1,
+        "score": "none"
+      },
+      "rpe": "hide",
+      "display": "checklist",
+      "rounds": [
+        {
+          "movements": [
+            {
+              "id": "ex1",
+              "movement": "Knee-to-wall ankle rock",
+              "kind": "reps",
+              "cue": "Mobility · Target: ankle dorsiflexion for squat depth. Front foot a hand-width from the wall, knee to the wall, heel down. Extra on the right.",
+              "sets": 1,
+              "reps": 10,
+              "sides": 2
+            },
+            {
+              "id": "ex2",
+              "movement": "Tibialis raise",
+              "kind": "reps",
+              "cue": "Activation · Target: shins, knee and ankle armor. Back against the wall, lift the toes slowly.",
+              "sets": 1,
+              "reps": 15
+            },
+            {
+              "id": "ex3",
+              "movement": "Asian squat hold",
+              "kind": "time",
+              "cue": "Mobility · Target: hips and ankles in the bottom position. Sit deep, heels down, chest tall, breathe.",
+              "sets": 1,
+              "duration": "0:30"
+            },
+            {
+              "id": "ex4",
+              "movement": "Rowing machine row",
+              "kind": "cardio",
+              "cue": "Raise · Target: heart rate and body temperature up. Easy, no sprinting.",
+              "sets": 1,
+              "duration": "3:00"
+            },
+            {
+              "id": "ex5",
+              "movement": "Kettlebell goblet squat pry",
+              "kind": "time",
+              "cue": "Mobility · Target: hips open in the squat bottom. 16 kg, elbows gently pry the knees out.",
+              "sets": 2,
+              "duration": "0:30",
+              "load": 16,
+              "loadUnit": "kg"
+            },
+            {
+              "id": "ex6",
+              "movement": "Box jump",
+              "kind": "reps",
+              "cue": "Primer · Target: wake up fast legs before heavy squats. Soft landing, step down every rep. Crisp, not tiring.",
+              "sets": 2,
+              "reps": 3
+            }
+          ]
+        }
+      ],
+      "layout": "flat"
+    },
+    {
+      "id": "strength",
+      "name": "Strength",
+      "type": "strength",
+      "exercises": [
+        {
+          "id": "ex7",
+          "movement": "Barbell back squat",
+          "kind": "weight_reps",
+          "tag": "Main",
+          "cue": "Lifters on, safeties set. Sit between the hips, drive up tight. Top set RPE 7–8, back-offs no harder.",
+          "sets": [
+            {
+              "id": "s1",
+              "reps": 5,
+              "load": 45
+            },
+            {
+              "id": "s2",
+              "reps": 5,
+              "load": 85
+            },
+            {
+              "id": "s3",
+              "reps": 3,
+              "load": 120
+            },
+            {
+              "id": "s4",
+              "reps": 1,
+              "load": 150
+            },
+            {
+              "id": "s5",
+              "reps": 8,
+              "load": 170
+            },
+            {
+              "id": "s6",
+              "reps": 8,
+              "load": 155
+            },
+            {
+              "id": "s7",
+              "reps": 8,
+              "load": 155
+            }
+          ],
+          "rest": "3+ min on heavies"
+        },
+        {
+          "id": "ex8",
+          "movement": "Dumbbell front-foot-elevated split squat",
+          "kind": "weight_reps",
+          "tag": "Secondary",
+          "cue": "Target: quads and glutes, front leg does the work. Front foot on a plate. Torso tall, back knee to the floor. RPE 7–8.",
+          "sets": [
+            {
+              "id": "s1",
+              "reps": 8,
+              "load": 10,
+              "loadPer": "hand"
+            },
+            {
+              "id": "s2",
+              "reps": 8,
+              "load": 10,
+              "loadPer": "hand"
+            },
+            {
+              "id": "s3",
+              "reps": 8,
+              "load": 10,
+              "loadPer": "hand"
+            }
+          ],
+          "rest": "2+ min",
+          "sides": 2
+        },
+        {
+          "id": "ex9",
+          "movement": "Dumbbell farmer carry",
+          "kind": "carry",
+          "tag": "Carry",
+          "cue": "Target: grip, traps and a braced trunk. Tall, tight grip, short quick steps. RPE 7.",
+          "sets": [
+            {
+              "id": "s1",
+              "load": 70,
+              "distance": 100,
+              "distanceUnit": "ft",
+              "loadPer": "hand"
+            },
+            {
+              "id": "s2",
+              "load": 70,
+              "distance": 100,
+              "distanceUnit": "ft",
+              "loadPer": "hand"
+            },
+            {
+              "id": "s3",
+              "load": 70,
+              "distance": 100,
+              "distanceUnit": "ft",
+              "loadPer": "hand"
+            }
+          ],
+          "rest": "2+ min"
+        },
+        {
+          "id": "ex10",
+          "movement": "Landmine rotation",
+          "kind": "weight_reps",
+          "tag": "Core",
+          "cue": "Target: obliques, power turned through the hips. 25 on the sleeve. Arms long, feet quiet. RPE 7.",
+          "sets": [
+            {
+              "id": "s1",
+              "reps": 10,
+              "load": 25
+            },
+            {
+              "id": "s2",
+              "reps": 10,
+              "load": 25
+            },
+            {
+              "id": "s3",
+              "reps": 10,
+              "load": 25
+            }
+          ],
+          "rest": "1+ min",
+          "sides": 2
+        }
+      ]
+    },
+    {
+      "id": "metcon",
+      "name": "Metcon · Moderate",
+      "type": "conditioning",
+      "format": {
+        "type": "intervals",
+        "rounds": 10,
+        "workSec": 40,
+        "restSec": 20,
+        "score": "none",
+        "style": "tabata"
+      },
+      "rpe": 7,
+      "rounds": [
+        {
+          "movements": [
+            {
+              "id": "ex11",
+              "movement": "Slam ball",
+              "kind": "weight_reps",
+              "cue": "20 lb × 6. Target: explosive power. Open each window with them. Reach tall, slam hard, catch it on the bounce.",
+              "reps": 6,
+              "load": 20
+            },
+            {
+              "id": "ex12",
+              "movement": "Ring row",
+              "kind": "reps",
+              "cue": "8 reps. Target: upper back. Rings about waist height, body straight, pull the rings to the ribs. Water sip if needed.",
+              "reps": 8
+            }
+          ]
+        }
+      ],
+      "cues": "once",
+      "roundDisplay": "list"
+    },
+    {
+      "id": "cooldown",
+      "name": "Cool-down",
+      "type": "cooldown",
+      "rpe": "hide",
+      "exercises": [
+        {
+          "id": "ex13",
+          "movement": "Seated recovery",
+          "kind": "time",
+          "cue": "Metcon done: press Stop (don't save), sit, nasal breathe slow 2+ min, then save.",
+          "sets": [
+            {
+              "id": "s1",
+              "duration": "2:00"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -420,6 +420,9 @@ A round movement is flat: the fields a set takes, on the movement itself — `id
   0:45 hold is two holds per pass.
 - **`sides`** — an integer ≥ 1 for unilateral work. With `sides` above 1, `reps` (or
   `duration`) is **per side**: `"reps": 3, "sides": 2` is 3 each side, not 6 in total.
+  The page never shows the total: doses, round lines and bullets read `3/side`, and the
+  line's reps, distance and duration boxes show a small `/side` under their unit, as set
+  rows do.
 
 Give either one and the page draws the dose beside the name as sets × prescription:
 `2 × 0:45`, `1 × 20`, `2 × 35 × 10`, `1 × 3/side`. An explicit `"sets": 1` is drawn too;
@@ -527,7 +530,9 @@ ROUND 1  1 OF 3                                    [ ]
 A weighted movement reads `<name> <load> <unit> × <reps>`, a reps-only one `<name> × <reps>`;
 time, cardio and carries read as their prescription (`Plank 0:45`, `Run 400 m`,
 `Farmer carry 70 lb/hand × 100 ft`) and a `sets` / `sides` dose as the dose
-(`Lunge × 5/side`, `Kettlebell swing 2 × 24 kg × 10`). In an alternating emom each bullet
+(`Lunge × 5/side`, `Kettlebell swing 2 × 24 kg × 10`). Per-side work always reads as the
+per-side value with `/side`, never a total; the `"line"` rows and an amrap's bullets do
+the same. In an alternating emom each bullet
 carries its `A` / `B` slot letter. Every round is shown this way all the time, ticked or not.
 There are no per-movement boxes or checkboxes. Each round's bullets come from **that round's**
 expanded values, so it works for identical rounds and for rounds that change: 21-15-9,
@@ -643,17 +648,22 @@ and the block stopwatch behave as they always have. See
   number. In a derived tabata / emom an exercise's `rest` isn't drawn (validate warns), so
   put it on the section.
 - **`sides` on an exercise.** An integer ≥ 1 for unilateral work, as on a round movement.
-  The set's boxes keep the **per-side** prescription, and that's what is logged. With
-  `sides` above 1, each set row also shows the total under its boxes: reps 8 →
-  `16 (8/side)`, a 100 ft carry → `200 ft (100 ft/side)`, a 0:30 hold → `1:00 (0:30/side)`.
-  If the plan leaves the value to the athlete, the row says `per side`. `1` adds nothing.
-  Each of the exercise's log entries carries `sides`, and the digest writes `8/side`.
+  The set's boxes hold the **per-side** prescription, and that's what is logged. With
+  `sides` above 1, every amount box in the row (reps, distance, duration; never pace)
+  shows a small `/side` under its unit: reps 8 reads `8` with `reps` over `/side`. No
+  total is drawn. Any count above 1 reads `/side` (the count stays in the plan and the
+  result); `1` adds nothing. Each of the exercise's log entries carries `sides`, and the
+  digest writes `8/side`. A round movement with `sides` follows the same rule in its own
+  boxes, and its dose beside the name still reads `1 × 3/side`.
 - **`loadUnit` on a set** (or a round movement) — `"lb"` or `"kg"`, overriding
-  `units.load` for that set alone. It's the load box's suffix (`24 kg`), and the number is
+  `units.load` for that set alone. It's the load box's unit (`24 kg`), and the number is
   **never converted**. **`loadPer`** qualifies the load: `"hand"`, `"arm"`, `"leg"`,
-  `"side"` or `"bell"`, so a set reads `40 lb/hand`, meaning that load in each hand, not the
-  total. Both are copied into the set's log entry (and a round movement's result) when given,
-  so a logged `24` stays 24 kg. Other values fail `wodin validate`.
+  `"side"` or `"bell"`, meaning that load in each hand, not the total. The load box shows
+  the unit with a small `/hand` under it; text (digest, round lines, bullets) reads
+  `40 lb/hand`. Both are copied into the set's log entry (and a round movement's result)
+  when given, so a logged `24` stays 24 kg. Other values fail `wodin validate`.
+  Example: `{"reps": 8, "load": 10, "loadPer": "hand"}` on an exercise with `"sides": 2`
+  draws `10` with `lb` over `/hand`, and `8` with `reps` over `/side`.
 - **`"style": "tabata"` on a format.** For `"type": "intervals"`: the header reads
   `CONDITIONING · INTERVALS · TABATA STYLE · 10 ROUNDS`. You get the Tabata label without
   the strict `tabata` type, which derives rounds from exercises and implies 20s/10s × 8. It

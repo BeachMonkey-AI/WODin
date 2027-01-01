@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  validateFormat, describeFormat, restRefText, setSidesText, loadUnitText, loadUnitResult,
+  validateFormat, describeFormat, restRefText, sidesQualifier, loadUnitText, loadUnitResult,
   isFlatLayout, cuesOnce, onceCueMovements, exerciseSides, roundsOf, buildSectionResult,
   seedSectionState, prescriptionText
 } from '../src/format.js';
@@ -199,26 +199,30 @@ test('3 cues once: validate rejects bad values, warns where it changes nothing',
 
 /* ── 4. exercise sides ──────────────────────────────────────── */
 
-test('4 sides: the per-side line text', () => {
-  assert.equal(setSidesText('weight_reps', { reps: 8 }, 2), '16 (8/side)');
-  assert.equal(setSidesText('reps', { reps: 10 }, 2), '20 (10/side)');
-  assert.equal(setSidesText('carry', { reps: 1, distance: 100, distanceUnit: 'ft' }, 2), '200 ft (100 ft/side)');
-  assert.equal(setSidesText('carry', { distance: 40 }, 2, { distance: 'm' }), '80 m (40 m/side)');
-  assert.equal(setSidesText('time', { duration: '0:30' }, 2), '1:00 (0:30/side)');
-  assert.equal(setSidesText('weight_reps', { reps: null }, 2), 'per side');
-  assert.equal(setSidesText('weight_reps', { reps: 8 }, 1), null, 'sides 1 adds nothing');
-  assert.equal(setSidesText('weight_reps', { reps: 8 }, null), null);
+test('4 sides: the qualifier is "/side" for any count above 1, nothing for 1', () => {
+  assert.equal(sidesQualifier(2), '/side');
+  assert.equal(sidesQualifier(3), '/side', 'any count above 1 reads per side');
+  assert.equal(sidesQualifier(1), '', 'sides 1 adds nothing');
+  assert.equal(sidesQualifier(null), '');
+  assert.equal(sidesQualifier(1.5), '');
   assert.equal(exerciseSides({ sides: 2 }), 2);
   assert.equal(exerciseSides({ sides: 0 }), null);
 });
 
-test('4 sides: set rows keep per-side inputs and show the total under them', async () => {
+test('4 sides: set rows hold the per-side value with "/side" under the unit, and draw no total', async () => {
   const html = (await openPage(plan)).html();
   const bss = html.slice(html.indexOf('data-ex="bss"'), html.indexOf('data-ex="suitcase"'));
-  assert.equal(count(bss, '<span class="set-sides">16 (8/side)</span>'), 2);
   assert.match(bss, /id="bss.s1-reps" value="8"/, 'the input is the per-side prescription');
+  assert.equal(count(bss, '<span class="unit">reps<span class="uq">/side</span></span>'), 2);
+  assert.equal(count(bss, '<span class="unit">lb<span class="uq">/hand</span></span>'), 2);
+  assert.equal(count(bss, 'class="set k-weight_reps u-fit'), 2);
   const carry = html.slice(html.indexOf('data-ex="suitcase"'));
-  assert.equal(count(carry, '200 ft (100 ft/side)'), 2);
+  assert.equal(count(carry, '<span class="unit">ft<span class="uq">/side</span></span>'), 2, 'distance per side');
+  assert.equal(count(carry, '<span class="unit">reps<span class="uq">/side</span></span>'), 2, 'reps per side');
+  for (const h of [bss, carry]) {
+    assert.doesNotMatch(h, /set-sides|\(\d+[^)]*\/side\)/, 'no total line');
+    assert.doesNotMatch(h, /\b(16|200)\b/, 'no doubled value anywhere');
+  }
 });
 
 test('4 sides: sides 1 draws exactly what no sides draws', async () => {
@@ -268,8 +272,10 @@ test('5 load unit: suffix text, never converted', () => {
 test('5 load unit: set rows draw the unit; the result and digest keep it', async () => {
   const page = await openPage(plan);
   const html = page.html();
-  assert.match(html, /id="kbfs.s1-load" value="24" placeholder="kg\/bell"[\s\S]*?<span class="unit">kg\/bell<\/span>/);
-  assert.match(html, /id="dbbench.s1-load" value="40" placeholder="lb\/hand"[\s\S]*?<span class="unit">lb\/hand<\/span>/);
+  // loadPer is a field qualifier: the unit (and the placeholder) is "kg", with
+  // "/bell" small under it in the same box.
+  assert.match(html, /id="kbfs.s1-load" value="24" placeholder="kg"[\s\S]*?<span class="unit">kg<span class="uq">\/bell<\/span><\/span>/);
+  assert.match(html, /id="dbbench.s1-load" value="40" placeholder="lb"[\s\S]*?<span class="unit">lb<span class="uq">\/hand<\/span><\/span>/);
   assert.match(html, /id="suitcase.s1-load" value="53" placeholder=""[\s\S]*?<span class="unit">lb<\/span>/, 'plain sets keep units.load');
   const r = await page.result();
   assert.deepEqual([r.log['kbfs.s1'].load, r.log['kbfs.s1'].loadUnit, r.log['kbfs.s1'].loadPer], [24, 'kg', 'bell']);
@@ -281,7 +287,7 @@ test('5 load unit: set rows draw the unit; the result and digest keep it', async
 test('5 load unit: an added set keeps the unit of the set it copies', async () => {
   const page = await openPage(plan);
   page.click({ hooks: { '[data-add]': { add: 'kbfs' } } });
-  assert.match(page.html(), /id="kbfs.a1-load" value="28" placeholder="kg\/bell"/);
+  assert.match(page.html(), /id="kbfs.a1-load" value="28" placeholder="kg"[\s\S]*?<span class="unit">kg<span class="uq">\/bell<\/span><\/span>/);
   assert.equal((await page.result()).log['kbfs.a1'].loadUnit, 'kg');
 });
 

@@ -13,7 +13,7 @@ import { ICON } from './icons.js';
 // and the tests; this file only draws it and routes events into it.
 import {
   describeFormat, expandRounds, isRoundsSection, isAmrap, scoreOf, scoreLabel,
-  hasBlockFooter, usesFormatFeatures, formatBwMult, describePartition, roundSummary, movementSets, doseText, isCheckOnly,
+  hasBlockFooter, usesFormatFeatures, formatBwMult, describePartition, roundSummary, movementSets, movementSides, doseText, isCheckOnly,
   fmtSpan, roundDone, seedSectionState, togglePill, checkRound, checkMovement,
   setMovementValue, setScoreValue, roundIsOpen, splitRef, repeatCaption, rxText,
   isRoundsDisplay, roundsPrescription,
@@ -23,9 +23,9 @@ import {
   timerElapsedMs, timerStart, timerPause, timerReset, timerSetMs,
   hasSetCheck, checkSetState, setValuesOnly, restSetKey, restText, setDoneResult,
   sendLabels,
-  isFlatLayout, cuesOnce, onceCueMovements, exerciseSides, setSidesText,
+  isFlatLayout, cuesOnce, onceCueMovements, exerciseSides, LOAD_UNITS, fieldQualifiers, rowFits,
   hasOwnLoadUnit, loadUnitText, loadUnitResult, restRefText,
-  carryAsksReps, exerciseCarryAsksReps, carryHidesReps, stacksLoadUnit, isLineDisplay, roundLineText,
+  carryAsksReps, exerciseCarryAsksReps, carryHidesReps, isLineDisplay, roundLineText,
   isListDisplay, isAmrapList, listItemText
 } from './format.js';
 
@@ -292,60 +292,60 @@ function restKey() {
 
 // `attrs` is pre-escaped markup for data-* hooks; `label` overrides the
 // id-derived aria-label where the id is machine-shaped (round movements, score).
-function field({ id, val, unit, ph, mode, cls, attrs, label }) {
+// `q`: the field qualifier ("/hand", "/side"), drawn small under the unit
+// inside the same box. Only ever passed in a u-fit row (see fieldQualifiers);
+// without it the markup is exactly what it always was.
+function field({ id, val, unit, ph, mode, cls, attrs, label, q }) {
   const uw = Math.max(2, String(unit || '').length) + 'ch';
   return `<label class="field ${cls || ''}" style="--uw:${uw}">
     <input id="${esc(id)}" value="${esc(val ?? '')}" placeholder="${esc(ph ?? '')}"
            inputmode="${mode || 'decimal'}" autocomplete="off" ${attrs || ''}
            aria-label="${esc(label || id.replace(/[.\-]/g, ' '))}">
-    <span class="unit">${esc(unit || '')}</span>
+    <span class="unit">${esc(unit || '')}${q ? `<span class="uq">${esc(q)}</span>` : ''}</span>
   </label>`;
 }
 
 /* The inputs for one kind of entry, shared by set rows and round movements so
  * a round's kettlebell swing looks and types exactly like a set of them.
  * `fid(prop)` names each input; `extra(prop)` adds its data-* hooks. */
-// `loadUnit` is the set's own load suffix ("kg", "lb/hand") when the plan
-// names one; otherwise the plan's units.load, exactly as before. A long one
-// ("lb/hand") takes the u-stack class so the number is never clipped — see
-// stacksLoadUnit. `noReps`: a carry the plan asked no reps of draws load ×
-// distance only (see carryAsksReps). `tight`: a three-field carry row that
-// carries a long load unit (see tightCarry) — every field stacks its unit, so
-// reps and distance get their box back too, and the row takes the u-tight grid.
-function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {}, loadUnit, noReps = false, tight = false }) {
+// `loadUnit` is the set's own load unit ("kg") when the plan names one;
+// otherwise the plan's units.load, exactly as before. `noReps`: a carry the
+// plan asked no reps of draws load × distance only (see carryAsksReps).
+// `q` is fieldQualifiers' answer: `q.fit` puts the row in u-fit (every unit in
+// flow at the right of its box, so no number is overlapped), `q.load` is the
+// small "/hand" under the load unit, `q.amount` the "/side" under reps,
+// distance and duration. A u-fit carry with reps, or cardio, draws its third
+// field on a second line (class row2): three values and their units do not
+// fit one line at 320px. Without a qualifier none of this is drawn.
+function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {}, loadUnit, noReps = false, q = NO_Q }) {
   const f = (prop, o) => field({ id: fid(prop), val: v[prop], attrs: extra(prop), label: label(prop),
     ...o, mode: timeMode(prop, o.mode) });
   const lu = loadUnit || unitOf('load');
-  const stack = loadUnit && stacksLoadUnit(loadUnit) ? 'u-stack' : '';
+  const amt = q.amount || undefined;
+  const row2 = q.fit ? 'row2' : '';
   if (kind === 'weight_reps') {
     const bw = v.load === 'BW';
-    return f('load', { unit: bw ? '' : lu, ph: lu, cls: bw ? 'bw' : stack })
+    return f('load', { unit: bw ? '' : lu, ph: lu, cls: bw ? 'bw' : '', q: bw ? undefined : q.load || undefined })
       + `<span class="times">×</span>`
-      + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps });
+      + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps, q: amt });
   }
-  if (kind === 'reps') return f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps });
-  if (kind === 'time') return f('duration', { unit: 'mm:ss', ph: '0:00' });
+  if (kind === 'reps') return f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps, q: amt });
+  if (kind === 'time') return f('duration', { unit: 'mm:ss', ph: '0:00', q: amt });
   if (kind === 'carry' && noReps) {
-    return f('load', { unit: lu, cls: stack })
+    return f('load', { unit: lu, q: q.load || undefined })
       + `<span class="times">×</span>`
-      + f('distance', { unit: dUnit });
-  }
-  if (kind === 'carry' && tight) {
-    return f('load', { unit: lu, cls: 'u-stack' })
-      + `<span class="times">×</span>`
-      + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps, cls: 'u-stack' })
-      + f('distance', { unit: dUnit, cls: 'u-stack' });
+      + f('distance', { unit: dUnit, q: amt });
   }
   if (kind === 'carry') {
-    return f('load', { unit: lu, cls: stack })
+    return f('load', { unit: lu, q: q.load || undefined })
       + `<span class="times">×</span>`
-      + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps })
-      + f('distance', { unit: dUnit });
+      + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps, q: amt })
+      + f('distance', { unit: dUnit, cls: row2, q: amt });
   }
   if (kind === 'cardio') {
     return f('pace', { unit: paceUnit(pace), ph: '0:00' })
-      + f('distance', { unit: dUnit })
-      + f('duration', { unit: 'mm:ss', ph: '0:00' });
+      + f('distance', { unit: dUnit, q: amt })
+      + f('duration', { unit: 'mm:ss', ph: '0:00', cls: row2, q: amt });
   }
   return '';
 }
@@ -356,15 +356,17 @@ const partitionHint = p => {
   return t ? `<p class="part">${esc(t)}</p>` : '';
 };
 const bwChip = mult => mult == null ? '' : `<span class="bwx">${esc(formatBwMult(mult))}</span>`;
-// A set's or round movement's own load suffix, or undefined for the plan default.
-const ownLoadUnit = x => hasOwnLoadUnit(x) ? loadUnitText(x, WOD.units) : undefined;
-// A carry that draws load, reps AND distance with a long load unit ("lb/hand")
-// has no room for the usual inline units: reps' own padding ate its whole box.
-// Such a row goes tight (u-tight grid, every unit stacked). Decided over all
-// of `xs` — an exercise's sets, or one round movement — so rows stay aligned.
-// Never true without a long unit, so existing plans draw exactly as before.
-const tightCarry = (kind, noReps, xs) =>
-  kind === 'carry' && !noReps && xs.some(x => stacksLoadUnit(ownLoadUnit(x)));
+// A set's or round movement's own load unit ("kg"), or undefined for the plan
+// default. Its loadPer is not part of it: that is the field qualifier.
+const ownLoadUnit = x => LOAD_UNITS.includes(x?.loadUnit) ? x.loadUnit : undefined;
+const NO_Q = { fit: false, load: '', amount: '' };
+// The qualifiers one row draws (see fieldQualifiers in format.js), with `fit`
+// decided over all of `xs` — an exercise's sets, or one round movement — so
+// the rows of an exercise stay aligned. `own` is the row's own set/movement.
+const rowQualifiers = (kind, xs, own, sides) => {
+  const fit = rowFits(kind, xs, sides);
+  return fit ? { fit, ...fieldQualifiers(kind, own, sides) } : NO_Q;
+};
 // The rest reference under a section header or an exercise cue: display only,
 // no timer. Empty when the plan gives none, so nothing new is drawn.
 const restRef = rest => {
@@ -592,9 +594,11 @@ function renderMovement(sec, i, j, m, v, once = false) {
   // name, dose, cue and the tick. Its note is the section's one block note.
   const checkOnly = isCheckOnly(sec, m);
   const noReps = carryHidesReps(m.kind, carryAsksReps(m));
-  const tight = tightCarry(m.kind, noReps, [m]);
+  // The same field rule as a set row: loadPer draws "/hand" under the load
+  // unit, sides above 1 draws "/side" under reps, distance and duration.
+  const q = rowQualifiers(m.kind, [m], m, movementSides(m));
   const fields = checkOnly ? '' : kindFields(m.kind, v, {
-    noReps, tight,
+    noReps, q,
     fid: prop => `rm-${sec.id}-${i}-${j}-${prop}`,
     extra: prop => `data-rm="${ref}" data-prop="${prop}"`,
     label: prop => `${m.movement}, round ${i + 1}, ${prop}`,
@@ -608,7 +612,7 @@ function renderMovement(sec, i, j, m, v, once = false) {
   // sets = N draws ONE row of boxes plus a ×N badge, not N rows: the values
   // are per set and apply to every set, and the line keeps its one tick.
   const sets = movementSets(m);
-  const row = `<div class="mv-fields k-${esc(m.kind)}${noReps ? ' no-reps' : ''}${tight ? ' u-tight' : ''}">${fields}</div>`;
+  const row = `<div class="mv-fields k-${esc(m.kind)}${noReps ? ' no-reps' : ''}${q.fit ? ' u-fit' : ''}">${fields}</div>`;
   const body = checkOnly ? ''
     : sets > 1 ? `<div class="mv-fields-x">${row}<span class="mv-x" aria-label="Each of ${sets} sets">×${sets}</span></div>`
     : row;
@@ -913,13 +917,11 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
   // A carry the plan asked no reps of draws load × distance (one decision per
   // exercise, so its rows stay aligned); see carryAsksReps.
   const noReps = carryHidesReps(kind, exerciseCarryAsksReps(ex));
-  const tight = tightCarry(kind, noReps, ex.sets);
-  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace, loadUnit: ownLoadUnit(set), noReps, tight });
-
-  // Exercise `sides`: the inputs hold the per-side prescription; this line
-  // under them gives the total — "16 (8/side)". Nothing when sides is absent or 1.
-  const sidesText = setSidesText(kind, set, exerciseSides(ex), WOD.units);
-  const sidesLine = sidesText ? `<span class="set-sides">${esc(sidesText)}</span>` : '';
+  // Exercise `sides` above 1 and a set's loadPer draw as field qualifiers:
+  // the boxes hold the per-side / per-hand value, "/side" and "/hand" sit
+  // small under the unit. No total is drawn anywhere.
+  const q = rowQualifiers(kind, ex.sets, set, exerciseSides(ex));
+  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace, loadUnit: ownLoadUnit(set), noReps, q });
 
   // Only added sets can be removed — a prescribed set is part of the plan and stays
   // on the page; Skip is what records that it wasn't done.
@@ -939,10 +941,10 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
     ? `<span class="set-rest" data-rest-at="${v.doneAt}" role="timer" aria-label="Rest since set ${n}">${restText(v.doneAt, Date.now())}</span>`
     : '';
 
-  return `<div class="set k-${kind}${noReps ? ' no-reps' : ''}${tight ? ' u-tight' : ''}${check && v.done ? ' done' : ''}" data-set="${k}">
+  return `<div class="set k-${kind}${noReps ? ' no-reps' : ''}${q.fit ? ' u-fit' : ''}${check && v.done ? ' done' : ''}" data-set="${k}">
     <span class="set-n ${set._added ? 'added' : ''}">Set ${n}${set.loadBwMult != null ? bwChip(set.loadBwMult) : ''}</span>
     ${mid}
-    ${del}${tick}${sidesLine}${restLine}
+    ${del}${tick}${restLine}
   </div>`;
 }
 
