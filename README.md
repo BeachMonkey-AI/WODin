@@ -308,7 +308,10 @@ Units and qualifiers sit inside the field boxes. A set's (or round movement's) `
 (`hand`, `arm`, `leg`, `side`, `bell`) puts a small `/hand` (and so on) under the load unit,
 and `sides` above 1 on an exercise or a round movement puts `/side` under the reps, distance
 and duration units. The box holds and logs the per-hand / per-side value; no total is drawn.
-Both `loadUnit` and `loadPer` are copied into the result. See
+The qualifier is drawn in the accent lime, semibold, so it stands out against the ghosted
+unit. The same goes for qualifiers in the dose text on the page ("1 × 3/side", "70 lb/hand" in
+a dose, a round line, a list bullet or a round summary). Copied, shared and logged text
+stays plain. Both `loadUnit` and `loadPer` are copied into the result. See
 [`examples/schema-features.json`](examples/schema-features.json) and the strength screenshot
 above.
 
@@ -425,7 +428,8 @@ wods/                 (optional) committed workouts, linked with ?d=<date>
 index.html            app shell
 src/                  main.js, app.css, icons.js, format.js (DOM-free format logic)
 test/                 node:test suites: compat, examples, field-qualifiers, followups,
-                      format, metcon-rounds, quickstart, round-list, round2,
+                      format, metcon-rounds, qualifier-highlight, quickstart,
+                      round-list, round2,
                       schema-features, scroll-jump, set-check, sets-checklist,
                       sticky-timer, timer, ui-state; helpers/page.mjs runs main.js
                       against a stub DOM; fixtures/ holds test plans;

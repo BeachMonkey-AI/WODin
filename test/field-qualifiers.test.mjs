@@ -104,7 +104,7 @@ test('v4: the result stays per side and keeps loadPer and sides; the digest says
 
 test('v4 warm-up checklist and metcon list: doses per side, never a total', async () => {
   const html = (await openPage(v4)).html();
-  assert.match(html, /Knee-to-wall ankle rock[\s\S]*?1 × 10\/side/);
+  assert.match(html, /Knee-to-wall ankle rock[\s\S]*?1 × 10<span class="qual">\/side<\/span>/);
   assert.doesNotMatch(html, /20 \(10\/side\)|× 20\b/);
   assert.match(html, /Slam ball 20 lb × 6/);
   assert.match(html, /Ring row × 8/);
@@ -197,8 +197,8 @@ test('round movements follow the same rule: /hand under the load, /side under re
   for (const k of ['weight_reps', 'time', 'carry', 'cardio']) assert.equal(count(html, `class="mv-fields k-${k} u-fit"`), 1, k);
   assert.equal(count(html, 'class="mv-fields k-reps u-fit"'), 1, 'the sided reps line only');
   assert.equal(count(html, 'class="mv-fields k-reps"'), 1, 'push-up stays plain');
-  // The dose beside the name still reads per side.
-  assert.match(html, /<span class="mv-rx mv-dose">0:30\/side<\/span>/);
+  // The dose beside the name still reads per side, the qualifier highlighted.
+  assert.match(html, /<span class="mv-rx mv-dose">0:30<span class="qual">\/side<\/span><\/span>/);
   // The result is unchanged: per-side values, with sides and loadPer copied.
   const r = await page.result();
   const mv = r.sections.c.rounds[0].movements;
@@ -240,7 +240,7 @@ test('roundDisplay list and its amrap template draw the per-side bullets', async
   for (const sec of [list, amrap]) {
     assert.deepEqual(validateFormat(sec).problems, []);
     const html = (await openPage(wodOf(sec))).html();
-    assert.ok(count(html, 'Lunge × 8/side') >= 1, sec.name);
+    assert.ok(count(html, 'Lunge × 8<span class="qual">/side</span>') >= 1, sec.name);
     assert.doesNotMatch(html, /× 16|16 \(8\/side\)/, sec.name);
   }
 });
@@ -252,7 +252,9 @@ test('roundDisplay list and its amrap template draw the per-side bullets', async
  * padding-right, then the unit block (the wider of unit and qualifier) +
  * its padding-right. Glyph widths are Barlow's, rounded up: tabular digits
  * 0.6em and ":" 0.3em at the input's 16px; unit and qualifier text 0.55em
- * per character at their own sizes. */
+ * per character at their own sizes. The qualifier is semibold (600); measured
+ * from public/fonts/barlow-600.woff2 its widest, "/arm", is 0.543em per
+ * character ("/hand" 0.523), so 0.55em still bounds it. */
 const css = read('src/app.css');
 const bare = css.replace(/\/\*[\s\S]*?\*\//g, '');
 const RULES = new Map();
@@ -394,7 +396,9 @@ test('css: a u-fit box lays its unit out in flow, at the right, centred; the box
     assert.equal(decl(`${pre} .field .unit`, 'align-items'), 'flex-end');
     assert.doesNotMatch(decl(`${pre} .field input`, 'padding'), /--uw|ch\b/, 'no padding sized by the unit');
     assert.equal(decl(`${pre} .field input`, 'text-align'), null, 'the number stays left-aligned');
-    assert.equal(decl(`${pre} .field .uq`, 'color'), 'var(--ghost)');
+    // The qualifier is the accent, the unit beside it stays ghosted.
+    assert.equal(decl(`${pre} .field .uq`, 'color'), 'var(--accent)');
+    assert.equal(decl(`${pre} .field .uq`, 'font-weight'), '600');
   }
   // The cardio padding rules share the specificity; the u-fit rule must come later.
   const fitAt = css.indexOf('.set.u-fit .field input');

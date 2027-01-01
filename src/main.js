@@ -13,7 +13,7 @@ import { ICON } from './icons.js';
 // and the tests; this file only draws it and routes events into it.
 import {
   describeFormat, expandRounds, isRoundsSection, isAmrap, scoreOf, scoreLabel,
-  hasBlockFooter, usesFormatFeatures, formatBwMult, describePartition, roundSummary, movementSets, movementSides, doseText, isCheckOnly,
+  hasBlockFooter, usesFormatFeatures, formatBwMult, describePartition, roundSummaryParts, movementSets, movementSides, doseText, isCheckOnly,
   fmtSpan, roundDone, seedSectionState, togglePill, checkRound, checkMovement,
   setMovementValue, setScoreValue, roundIsOpen, splitRef, repeatCaption, rxText,
   isRoundsDisplay, roundsPrescription,
@@ -25,8 +25,8 @@ import {
   sendLabels,
   isFlatLayout, cuesOnce, onceCueMovements, exerciseSides, LOAD_UNITS, fieldQualifiers, rowFits,
   hasOwnLoadUnit, loadUnitText, loadUnitResult, restRefText,
-  carryAsksReps, exerciseCarryAsksReps, carryHidesReps, isLineDisplay, roundLineText,
-  isListDisplay, isAmrapList, listItemText
+  carryAsksReps, exerciseCarryAsksReps, carryHidesReps, isLineDisplay, roundLineParts,
+  isListDisplay, isAmrapList, listItemParts
 } from './format.js';
 
 // Replaced by scripts/build.mjs with the same content hash the service worker
@@ -170,6 +170,17 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
+
+// A plan-derived dose ("1 × 3/side", "70 lb/hand × 100 ft"), escaped, with each
+// unit qualifier wrapped in <span class="qual"> so it stands out. Only ever
+// given dose text — never a movement name, cue or note — and only a qualifier
+// straight after its value or unit matches. Text content stays esc(dose).
+const QUAL_RE = /(?<=\S)\/(?:side|hand|arm|leg|bell)\b/g;
+const qualHtml = dose => esc(dose).replace(QUAL_RE, q => `<span class="qual">${q}</span>`);
+// [name, dose] pairs (format.js's *Parts) as markup: the name escaped, the dose
+// through qualHtml, joined exactly as joinPart / joinParts join the plain text.
+const partHtml = ([name, dose]) => [esc(name), qualHtml(dose)].filter(Boolean).join(' ');
+const partsHtml = ps => ps.map(partHtml).join(' · ');
 
 // Every movement links out to a form check unless the plan overrides it. `movement`
 // is searched verbatim, which is why it has to be the exercise's canonical name —
@@ -666,7 +677,7 @@ function renderRounds(sec) {
       </div>
       ${open
         ? `<div class="round-body">${r.movements.map((m, j) => renderMovement(sec, i, j, m, rs.movements[j] || {}, once)).join('')}</div>`
-        : `<p class="round-sum">${esc(roundSummary(r, WOD.units))}</p>`}
+        : `<p class="round-sum">${partsHtml(roundSummaryParts(r, WOD.units))}</p>`}
     </div>`;
   });
 
@@ -724,7 +735,7 @@ function renderMovement(sec, i, j, m, v, once = false) {
     : row;
   return `<div class="mv ${v.done ? 'done' : ''}${checkOnly ? ' co' : ''}">
     <div class="mv-top">
-      ${slotChip(sec, m)}<a class="mv-name" href="${esc(formLink(m))}" target="_blank" rel="noopener">${esc(m.movement)}${ICON.ext}</a>${dose ? `<span class="mv-rx mv-dose">${esc(dose)}</span>` : ''}
+      ${slotChip(sec, m)}<a class="mv-name" href="${esc(formLink(m))}" target="_blank" rel="noopener">${esc(m.movement)}${ICON.ext}</a>${dose ? `<span class="mv-rx mv-dose">${qualHtml(dose)}</span>` : ''}
       <label class="check sm">
         <input type="checkbox" data-mv-check="${ref}" ${v.done ? 'checked' : ''}
                aria-label="${esc(m.movement)}, round ${i + 1}, done">
@@ -743,7 +754,7 @@ const rxRow = (m, rx) => `
     <div class="mv rx">
       <div class="mv-top">
         <a class="mv-name" href="${esc(formLink(m))}" target="_blank" rel="noopener">${esc(m.movement)}${ICON.ext}</a>
-        <span class="mv-rx">${esc(rx)}</span>
+        <span class="mv-rx">${qualHtml(rx)}</span>
       </div>
       ${cueLine(m, bwChip(m.loadBwMult))}
       ${partitionHint(m.partition)}
@@ -754,7 +765,7 @@ function renderAmrap(sec) {
   // roundDisplay "list": the template as one read-only bullet list, cues once
   // above it. Still no tick: the score box carries the count, as before.
   if (isAmrapList(sec)) {
-    const items = expandRounds(sec).flatMap(r => r.movements).map(m => `<li>${esc(listItemText(m, WOD.units))}</li>`).join('');
+    const items = expandRounds(sec).flatMap(r => r.movements).map(m => `<li>${partHtml(listItemParts(m, WOD.units))}</li>`).join('');
     return `${renderCuesOnce(sec)}<div class="rounds rounds-list">
     <div class="rounds-cap">Each round</div>
     <ul class="round-items template">${items}</ul>
@@ -817,11 +828,11 @@ function renderRoundLines(sec) {
     ? `<div class="round-rest"><span>Rest ${esc(fmtSpan(f.restSec))}</span></div>` : '';
   const rows = rounds.map((r, i) => {
     const done = roundDone(st.rounds[i] || {});
-    const text = roundLineText(r, WOD.units);
+    const text = partsHtml(roundLineParts(r, WOD.units));
     return `<div class="round line ${done ? 'done' : ''}">
       <label class="round-line">
         <span class="dot"></span>
-        <span class="round-line-text"><span class="round-n">Round ${r.n}</span>${text ? ` · ${esc(text)}` : ''}</span>
+        <span class="round-line-text"><span class="round-n">Round ${r.n}</span>${text ? ` · ${text}` : ''}</span>
         <span class="check">
           <input type="checkbox" data-round-check="${esc(sec.id)}:${i}" ${done ? 'checked' : ''}
                  aria-label="Round ${r.n} done">
@@ -853,7 +864,7 @@ function renderRoundList(sec) {
     ? `<div class="round-rest"><span>Rest ${esc(fmtSpan(f.restSec))}</span></div>` : '';
   const rows = rounds.map((r, i) => {
     const done = roundDone(st.rounds[i] || {});
-    const items = r.movements.map(m => `<li>${listSlot(sec, m)}${esc(listItemText(m, WOD.units))}</li>`).join('');
+    const items = r.movements.map(m => `<li>${listSlot(sec, m)}${partHtml(listItemParts(m, WOD.units))}</li>`).join('');
     return `<div class="round list ${done ? 'done' : ''}">
       <label class="round-list-head">
         <span class="round-n">Round ${r.n}</span>

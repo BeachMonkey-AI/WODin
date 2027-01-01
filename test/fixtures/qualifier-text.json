@@ -1,0 +1,72 @@
+{
+  "schema": "wodin/wod@1",
+  "workoutId": "2027-01-01-qualifier-text",
+  "date": "2027-01-01",
+  "title": "Qualifiers in dose text: round list, line, summary, AMRAP",
+  "units": { "load": "lb", "distance": "m" },
+  "sections": [
+    {
+      "id": "list",
+      "name": "A · Round list with per-side doses",
+      "type": "conditioning",
+      "format": { "type": "intervals", "rounds": 2, "workSec": 40, "restSec": 20, "score": "none" },
+      "cues": "once",
+      "roundDisplay": "list",
+      "rounds": [
+        {
+          "movements": [
+            { "id": "lunge", "movement": "Reverse lunge", "kind": "reps", "reps": 5, "sides": 2,
+              "cue": "Go 5/side, slow on the way down." },
+            { "id": "farmer", "movement": "Farmer carry", "kind": "carry", "load": 70, "loadPer": "hand", "distance": 100, "distanceUnit": "ft",
+              "cue": "Tall; grip hard." },
+            { "id": "shuffle", "movement": "Side/side shuffle", "kind": "reps", "reps": 10,
+              "cue": "Stay low." }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "line",
+      "name": "B · Round line",
+      "type": "conditioning",
+      "format": { "type": "circuit", "rounds": 2, "score": "none" },
+      "roundDisplay": "line",
+      "rounds": [
+        {
+          "movements": [
+            { "id": "cph", "movement": "Copenhagen plank", "kind": "time", "duration": "0:20", "sides": 2 },
+            { "id": "dbrow", "movement": "Dumbbell row", "kind": "weight_reps", "load": 40, "loadPer": "hand", "reps": 10 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tree",
+      "name": "C · Default rounds: dose beside the name, summary when collapsed",
+      "type": "conditioning",
+      "format": { "type": "circuit", "rounds": 2, "score": "none" },
+      "rounds": [
+        {
+          "movements": [
+            { "id": "sldl", "movement": "Single-leg deadlift", "kind": "weight_reps", "sets": 1, "load": 35, "reps": 8, "sides": 2 },
+            { "id": "pushup", "movement": "Push-up", "kind": "reps", "reps": 10 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "amrap",
+      "name": "D · AMRAP template",
+      "type": "conditioning",
+      "format": { "type": "amrap", "capSec": 600, "score": "rounds_reps" },
+      "rounds": [
+        {
+          "movements": [
+            { "id": "step", "movement": "Step-up", "kind": "reps", "reps": 6, "sides": 2 },
+            { "id": "kbsw", "movement": "Kettlebell swing", "kind": "weight_reps", "load": 24, "loadUnit": "kg", "loadPer": "bell", "reps": 12 }
+          ]
+        }
+      ]
+    }
+  ]
+}
