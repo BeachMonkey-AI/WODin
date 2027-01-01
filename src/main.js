@@ -32,7 +32,7 @@ import {
 // Replaced by scripts/build.mjs with the same content hash the service worker
 // caches under. Shown in the library so "is this thing even updated?" is a
 // question you can answer by looking, rather than by guessing.
-const BUILD = '2130b618';
+const BUILD = '181c6dff';
 const REPO = 'https://github.com/BeachMonkey-AI/WODin';
 
 // Index 0 = RPE 1. Both RPE dropdowns list 10 down to 1 — the top of the
@@ -376,9 +376,114 @@ const restRef = rest => {
 // The A / B chip before a movement in an emom; empty everywhere else.
 const slotChip = (sec, x) => sec?.format?.type === 'emom' && x.intervalSlot
   ? `<span class="slot" aria-label="Interval ${esc(x.intervalSlot)}">${esc(x.intervalSlot)}</span>` : '';
+/* ── keeping the athlete's place across a re-render ──────────────
+ *
+ * A press re-renders #app while the pressed control still has focus. Chromium
+ * then removes a focused node halfway through the rebuild and forces a layout
+ * there; scroll anchoring sees everything above it gone and scrolls to the top.
+ * So every in-page render goes through keepPlace(): blur before any node is
+ * removed, rebuild, put the scroll back if it moved anyway, and give focus to
+ * the same control in the new markup (or a sensible neighbour when it went).
+ * Navigation (route) renders with { fresh: true } and skips all of it. No
+ * focus or blur listener exists, so none of this saves or re-renders. */
+
+// The attributes that name a control across a re-render, most specific first.
+// An element with an id is found by the id.
+const FOCUS_HOOKS = ['data-del', 'data-add', 'data-pill', 'data-opennote', 'data-round-toggle',
+  'data-rpe', 'data-skip', 'data-set-done', 'data-mv-check', 'data-round-check', 'data-note',
+  'data-rm', 'data-score', 'data-ask-remove', 'data-remove', 'data-cancel-remove'];
+
+function controlKey(el) {
+  if (el.id) return [['id', el.id]];
+  for (const h of FOCUS_HOOKS) {
+    const v = el.getAttribute?.(h);
+    if (v == null) continue;
+    const key = [[h, v]];
+    if (h === 'data-pill') key.push(['data-sec', el.getAttribute('data-sec')]);
+    if (h === 'data-rm' || h === 'data-score') key.push(['data-prop', el.getAttribute('data-prop')]);
+    return key;
+  }
+  return null;
+}
+
+// Where focus goes when the control itself is gone or hidden after the render.
+function nearbyKey(key) {
+  const [attr, v] = key[0];
+  if (attr === 'id' && v === 'reset') return [['id', 'toggle']];
+  if (attr === 'id' && v.startsWith('sw-reset-')) return [['id', 'sw-go-' + v.slice(9)]];
+  if (attr === 'data-del') return [['data-add', v.split('.')[0]]];
+  if (attr === 'data-ask-remove') return [['data-remove', v]];
+  if (attr === 'data-cancel-remove') return [['data-ask-remove', v]];
+  if (attr === 'data-remove') return [['id', 'paste']];
+  return null;
+}
+
+function findControl(app, key) {
+  if (!key) return null;
+  if (key[0][0] === 'id') {
+    const el = document.getElementById(key[0][1]);
+    return el && app.contains(el) ? el : null;
+  }
+  return [...app.querySelectorAll(`[${key[0][0]}]`)]
+    .find(el => key.every(([a, v]) => el.getAttribute(a) === v)) || null;
+}
+
+const focusable = el => el && !el.hidden && !el.disabled && !el.closest?.('[hidden]');
+
+// How far to scroll so a box spanning top..bottom sits inside minTop..maxBottom,
+// moving as little as possible. A box taller than the room keeps its top in view.
+function revealDelta(top, bottom, minTop, maxBottom) {
+  if (top < minTop) return top - minTop;
+  if (bottom > maxBottom) return Math.min(bottom - maxBottom, top - minTop);
+  return 0;
+}
+
+// Scrolls only when el is off-screen, by the minimum. The room is what is
+// actually visible: below the sticky timer bar, above an open phone keyboard
+// (visualViewport shrinks for it where the browser reports it).
+function reveal(el) {
+  if (!el || typeof el.getBoundingClientRect !== 'function') return;
+  const r = el.getBoundingClientRect();
+  const vv = window.visualViewport;
+  const viewTop = vv ? vv.offsetTop : 0;
+  const viewBottom = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  const bar = $('app').querySelector(':scope > .timer');
+  // The bar covers what scrolls under it, never its own buttons.
+  const barBottom = bar && !bar.contains(el) ? bar.getBoundingClientRect().bottom : 0;
+  const dy = revealDelta(r.top, r.bottom, Math.max(viewTop, barBottom) + 8, viewBottom - 8);
+  if (dy) window.scrollBy(0, dy);
+}
+
+// Focus without the browser's own scroll-into-view, then the minimal reveal.
+function focusInPlace(el) {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  reveal(el);
+}
+
+// Call before touching #app; run what it returns after the rebuild.
+function keepPlace() {
+  const app = $('app');
+  const was = document.activeElement;
+  const inApp = !!was && was !== document.body && app.contains(was);
+  const key = inApp ? controlKey(was) : null;
+  const x = window.scrollX || 0, y = window.scrollY || 0;
+  if (inApp && typeof was.blur === 'function') was.blur();
+  return () => {
+    if ((window.scrollX || 0) !== x || (window.scrollY || 0) !== y) window.scrollTo(x, y);
+    if (!key) return;
+    const now = document.activeElement;
+    if (now && now !== document.body && now !== was) return;
+    const el = [key, nearbyKey(key)].map(k => findControl(app, k)).find(focusable);
+    if (el) focusInPlace(el);
+  };
+}
+
 /* ── render: workout ─────────────────────────────────────────── */
 
-function renderWorkout() {
+function renderWorkout({ fresh = false } = {}) {
+  const restore = fresh ? null : keepPlace();
+
   const d = new Date((WOD.date || WOD.workoutId) + 'T12:00:00');
   const nice = isNaN(d) ? (WOD.date || '')
     : d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -455,6 +560,7 @@ function renderWorkout() {
   } else {
     app.innerHTML = head + `\n    <div class="timer">${timerInner}\n    </div>` + body + close;
   }
+  if (restore) restore();
 }
 
 /* A section is: its rule, then (only when it has them) the format header and
@@ -950,7 +1056,8 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
 
 /* ── render: library ─────────────────────────────────────────── */
 
-function renderLibrary() {
+function renderLibrary({ fresh = false } = {}) {
+  const restore = fresh ? null : keepPlace();
   const list = library();
   const items = list.map(x => {
     const log = readJSON(logKey(x.workoutId), null);
@@ -971,7 +1078,7 @@ function renderLibrary() {
           <span class="d">${started || sent ? 'It has entries you logged — they go too' : 'Nothing logged yet'}</span>
         </span>
         <button class="lib-btn danger" type="button" data-remove="${esc(x.workoutId)}">Remove</button>
-        <button class="lib-btn" type="button" data-cancel-remove="1">Keep</button>
+        <button class="lib-btn" type="button" data-cancel-remove="${esc(x.workoutId)}">Keep</button>
       </div>`;
     }
 
@@ -1027,6 +1134,7 @@ function renderLibrary() {
       <p class="paste-error" id="pasteError" hidden></p>
     </div>
     ${footer()}`;
+  if (restore) restore();
 }
 
 function pasteProblem(msg) {
@@ -1183,8 +1291,9 @@ function bind() {
     if (openNote) {
       openNotes.add(openNote.dataset.opennote);
       renderWorkout();
-      const ta = $('note-' + openNote.dataset.opennote);
-      if (ta) ta.focus();
+      // The textarea opens where the "+ note" was: focus it without the
+      // browser's scroll-into-view, and scroll only if it is off-screen.
+      focusInPlace($('note-' + openNote.dataset.opennote));
       return;
     }
 
@@ -1289,11 +1398,8 @@ function bind() {
       return;
     }
 
-    // Every tick below ends in renderWorkout(), which rebuilds #app and removes
-    // the focused checkbox; Chromium then scrolls the page to the top. Dropping
-    // focus first keeps the athlete where they were.
-    if (e.target && e.target.type === 'checkbox' && typeof e.target.blur === 'function') e.target.blur();
-
+    // Every tick below ends in renderWorkout(), whose keepPlace() keeps the
+    // scroll and the focus; nothing here needs to blur first.
     const ds = e.target.dataset || {};
     if (ds.roundCheck || ds.mvCheck) return onRoundTick(ds.roundCheck, ds.mvCheck, e.target.checked);
 
@@ -1761,14 +1867,15 @@ async function route() {
   openRounds.clear();
   const wod = await resolveWod();
 
-  if (!wod) { WOD = null; S = null; renderLibrary(); return; }
+  // Navigation: a different page, so no place to keep.
+  if (!wod) { WOD = null; S = null; renderLibrary({ fresh: true }); return; }
 
   libraryHashError = null;
   WOD = normalise(wod);
   remember(WOD);
   S = loadState();
   seedAdded();
-  renderWorkout();
+  renderWorkout({ fresh: true });
   runTick();
 }
 
