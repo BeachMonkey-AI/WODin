@@ -159,6 +159,14 @@ To *drive* WODin (write a workout, read a result), read [`AGENT.md`](AGENT.md) i
   immediately but never proves the build. Opened from another device over LAN it's plain
   http, which is not a secure context: no service worker, no clipboard write, no Web Share.
   Those failures there are expected, not bugs; test them on localhost or the Pages preview.
+- **`test/snapshots/baseline.json` is main's output, not this branch's.** `test/compat.test.mjs`
+  renders every pre-existing example (markup, digest, result, ticked, and with the session
+  timer, stopwatches and set rest clock running) and compares it byte for byte with a capture
+  taken from main *before* the layout / cues / rest / sides / loadUnit / style fields landed.
+  Those fields are strictly additive: each new markup fragment is `''` when its field is
+  absent. Never regenerate the baseline to make a diff go away — a diff there means an old
+  plan now draws or logs differently. Regenerate only from a main checkout, and only when a
+  deliberate change to old plans has been agreed.
 - **`npm test` is `node --test "test/*.test.mjs"`** — node:test, no deps. The glob is quoted
   so node expands it rather than the shell, which keeps it working in PowerShell and cmd —
   but node only expands it on Node 21+ (CI uses 22; `engines` says `>=21`). On Node 20 it

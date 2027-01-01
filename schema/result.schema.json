@@ -195,6 +195,8 @@
         "load": { "type": ["number", "string", "null"], "description": "The absolute load actually used, in the plan's load unit." },
         "loadType": { "enum": ["bodyweight"] },
         "loadBwMult": { "type": "number", "description": "Copied from the plan, so the prescription travels with the actual load." },
+        "loadUnit": { "enum": ["lb", "kg"], "description": "Copied from the plan when the movement named its own load unit: load is in this unit, not the plan's units.load. Absent: the plan's unit." },
+        "loadPer": { "enum": ["hand", "arm", "leg", "side", "bell"], "description": "Copied from the plan when it qualified the load: load is per hand (arm, leg, side, bell), not the total." },
         "sets": { "type": "integer", "minimum": 1, "description": "Copied from the plan when it gave sets. The values on this movement are per set. Absent means one." },
         "sides": { "type": "integer", "minimum": 1, "description": "Copied from the plan when it gave sides. Reps or duration are then per side." },
         "checkOnly": { "const": true, "description": "The line was drawn without inputs (display \"checklist\" or checkOnly), so only done is recorded — no value fields, by design rather than left blank." },
@@ -213,6 +215,9 @@
         "reps": { "type": ["number", "null"] },
         "load": { "type": ["number", "string", "null"], "description": "Number in the plan's load unit. A string only when the athlete typed something non-numeric." },
         "loadType": { "enum": ["bodyweight"], "description": "Present instead of load for unweighted work." },
+        "loadUnit": { "enum": ["lb", "kg"], "description": "Copied from the plan's set when it named its own load unit: load is in this unit (never converted). Absent: the plan's units.load." },
+        "loadPer": { "enum": ["hand", "arm", "leg", "side", "bell"], "description": "Copied from the plan's set when it qualified the load: load is per hand (arm, leg, side, bell), not the total." },
+        "sides": { "type": "integer", "minimum": 1, "description": "Copied from the exercise when the plan gave sides: reps, distance or duration in this entry are per side." },
 
         "duration": { "type": ["string", "null"], "examples": ["1:58"] },
         "durationSec": { "type": ["integer", "null"], "minimum": 0 },

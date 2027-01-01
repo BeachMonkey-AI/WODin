@@ -125,7 +125,20 @@
         },
         "cue": {
           "type": "string",
-          "description": "The coach's line for the whole block — how to pace it, what to watch. Drawn under the block's format header. Agent to athlete, like an exercise's cue; the athlete's own note comes back in the result."
+          "description": "The coach's line for the whole block — how to pace it, what to watch. Drawn directly under the block's format header (e.g. under \"CONDITIONING · INTERVALS · 10 ROUNDS\" / \"40s work / 20s rest × 10\"). Agent to athlete, like an exercise's cue; the athlete's own note comes back in the result.",
+          "examples": ["10 rounds, 40s on, 20s off, Tabata style."]
+        },
+        "rest": {
+          "$ref": "#/$defs/restRef",
+          "description": "Optional rest reference for the whole block, drawn as a small \"Rest …\" line under the section header (after the block cue). Display only: no timer is started. Text (\"3+ min on heavies\") or seconds (180 → \"3:00\"). Not the same as format.restSec, which drives the header and the divider between rounds."
+        },
+        "layout": {
+          "enum": ["flat"],
+          "description": "Optional. \"flat\": draw the section's one round as a plain list of movements — no \"Rounds\" caption, no \"Round 1 / 1 of 1\" header, no round checkbox. Movement checkboxes stay (checklist lines included) and still close the round, so the result is unchanged. Only valid when the rounds expand to exactly one round and the section is not an amrap or display \"rounds\"; anywhere else it fails validation and the page draws the usual rounds. Omit for the default."
+        },
+        "cues": {
+          "enum": ["once"],
+          "description": "Optional. \"once\": in a rounds section (written or derived — intervals, emom, tabata, circuit, for_time), each movement's tag · cue (with its bodyweight chip and partition hint) is drawn once in a \"Cues\" list above the rounds, and the rounds then show only the name, dose, checkbox and inputs. Omit and cues repeat in every round as before. No effect on the result. An amrap or display \"rounds\" block already draws each movement once (validate warns)."
         },
         "benchmark": {
           "enum": ["girl", "hero"],
@@ -181,6 +194,10 @@
         "score": {
           "enum": ["time", "rounds_reps", "total_reps", "none"],
           "description": "What the score box asks for. time: a finish time. rounds_reps: completed rounds plus extra reps (AMRAP). total_reps: one rep count. none or absent: no score box."
+        },
+        "style": {
+          "enum": ["tabata"],
+          "description": "Optional label for the header, meant for type \"intervals\": \"tabata\" adds \"Tabata style\" after the format name — \"CONDITIONING · INTERVALS · TABATA STYLE · 10 ROUNDS\" — without switching to the strict tabata type (which derives rounds from exercises and implies 20/10 × 8). Changes nothing else. On another type validate warns."
         }
       },
       "examples": [
@@ -230,6 +247,8 @@
           "description": "Renders as \"BW\". For unweighted work that does not progress to absolute load (band pull-aparts, activation). A weight_reps lift with a natural weight progression ahead (ring row, pull-up) uses load: 0 instead, so the load field stays open for absolute weight. Never put Bodyweight in the movement name; put that modifier in cue."
         },
         "loadBwMult": { "$ref": "#/$defs/loadBwMult" },
+        "loadUnit": { "$ref": "#/$defs/loadUnit" },
+        "loadPer": { "$ref": "#/$defs/loadPer" },
         "distance": { "type": ["number", "null"], "minimum": 0 },
         "distanceUnit": { "type": "string" },
         "duration": { "type": ["string", "null"], "description": "mm:ss or h:mm:ss." },
@@ -320,6 +339,14 @@
         },
 
         "partition": { "$ref": "#/$defs/partition" },
+        "sides": {
+          "type": "integer", "minimum": 1,
+          "description": "Optional. Unilateral work: how many sides each set is done on. The set's inputs keep the per-side prescription (and are logged per side); with sides above 1 each set row also shows the total with the per-side amount under its boxes — reps 8 reads \"16 (8/side)\", a 100 ft carry \"200 ft (100 ft/side)\", a 0:30 hold \"1:00 (0:30/side)\". 1 adds nothing. Copied into each of the exercise's log entries as sides. In a derived tabata / emom it becomes the round movement's sides."
+        },
+        "rest": {
+          "$ref": "#/$defs/restRef",
+          "description": "Optional rest reference for this exercise, drawn as a small \"Rest …\" line under its cue. Display only: no timer is started, and the per-set rest count-up (setCheck) is unaffected. Text or seconds (180 → \"3:00\"). set.rest is a separate, older field and is unchanged."
+        },
         "intervalSlot": {
           "enum": ["A", "B"],
           "description": "For an emom that alternates movements: A runs on odd intervals, B on even ones. Drawn as a chip before the name. Leave it off when every interval is the same movement."
@@ -349,6 +376,8 @@
           "description": "Renders as \"BW\". For unweighted work that does not progress to absolute load (band pull-aparts, activation). A weight_reps lift with a natural weight progression ahead (ring row, pull-up) uses load: 0 instead, so the load field stays open for absolute weight. Never put Bodyweight in the movement name; put that modifier in cue."
         },
         "loadBwMult": { "$ref": "#/$defs/loadBwMult" },
+        "loadUnit": { "$ref": "#/$defs/loadUnit" },
+        "loadPer": { "$ref": "#/$defs/loadPer" },
         "tempo": { "type": ["string", "null"], "examples": ["3-1-1-0"] },
         "rest": { "type": ["string", "null"], "examples": ["90s", "2:00"] },
 
@@ -369,6 +398,25 @@
           "description": "Not used in a plan. Athlete notes live on the exercise and only exist in a result. Present here only so a round-tripped document does not fail validation."
         }
       }
+    },
+
+    "loadUnit": {
+      "enum": ["lb", "kg"],
+      "description": "Optional. This set's (or round movement's) load unit, overriding units.load for it alone — a 24 kg kettlebell in an lb plan. Drawn as the load field's suffix (\"kg\"); the number is never converted. Copied into the logged entry as loadUnit, so the logged load keeps its unit."
+    },
+
+    "loadPer": {
+      "enum": ["hand", "arm", "leg", "side", "bell"],
+      "description": "Optional qualifier on the load: \"hand\" draws the suffix \"lb/hand\" (\"40 lb/hand\" for a pair of dumbbells). The load is per that unit, not the total. Copied into the logged entry as loadPer."
+    },
+
+    "restRef": {
+      "description": "A rest reference shown to the athlete, never a timer: a non-empty string (\"3+ min on heavies\") or a positive number of seconds, drawn the way spans are said (45 → \"45s\", 180 → \"3:00\").",
+      "oneOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "number", "exclusiveMinimum": 0 }
+      ],
+      "examples": ["3+ min on heavies", 180]
     },
 
     "rpeSetting": {
