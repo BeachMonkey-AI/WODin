@@ -24,7 +24,8 @@ import {
   hasSetCheck, checkSetState, setValuesOnly, restSetKey, restText, setDoneResult,
   sendLabels,
   isFlatLayout, cuesOnce, onceCueMovements, exerciseSides, setSidesText,
-  hasOwnLoadUnit, loadUnitText, loadUnitResult, restRefText
+  hasOwnLoadUnit, loadUnitText, loadUnitResult, restRefText,
+  carryAsksReps, exerciseCarryAsksReps, carryHidesReps, stacksLoadUnit, isLineDisplay, roundLineText
 } from './format.js';
 
 // Replaced by scripts/build.mjs with the same content hash the service worker
@@ -304,21 +305,30 @@ function field({ id, val, unit, ph, mode, cls, attrs, label }) {
  * a round's kettlebell swing looks and types exactly like a set of them.
  * `fid(prop)` names each input; `extra(prop)` adds its data-* hooks. */
 // `loadUnit` is the set's own load suffix ("kg", "lb/hand") when the plan
-// names one; otherwise the plan's units.load, exactly as before.
-function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {}, loadUnit }) {
+// names one; otherwise the plan's units.load, exactly as before. A long one
+// ("lb/hand") takes the u-stack class so the number is never clipped — see
+// stacksLoadUnit. `noReps`: a carry the plan asked no reps of draws load ×
+// distance only (see carryAsksReps).
+function kindFields(kind, v, { fid, extra = () => '', label = () => '', dUnit, pace, ph = {}, loadUnit, noReps = false }) {
   const f = (prop, o) => field({ id: fid(prop), val: v[prop], attrs: extra(prop), label: label(prop),
     ...o, mode: timeMode(prop, o.mode) });
   const lu = loadUnit || unitOf('load');
+  const stack = loadUnit && stacksLoadUnit(loadUnit) ? 'u-stack' : '';
   if (kind === 'weight_reps') {
     const bw = v.load === 'BW';
-    return f('load', { unit: bw ? '' : lu, ph: lu, cls: bw ? 'bw' : '' })
+    return f('load', { unit: bw ? '' : lu, ph: lu, cls: bw ? 'bw' : stack })
       + `<span class="times">×</span>`
       + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps });
   }
   if (kind === 'reps') return f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps });
   if (kind === 'time') return f('duration', { unit: 'mm:ss', ph: '0:00' });
+  if (kind === 'carry' && noReps) {
+    return f('load', { unit: lu, cls: stack })
+      + `<span class="times">×</span>`
+      + f('distance', { unit: dUnit });
+  }
   if (kind === 'carry') {
-    return f('load', { unit: lu })
+    return f('load', { unit: lu, cls: stack })
       + `<span class="times">×</span>`
       + f('reps', { unit: 'reps', mode: 'numeric', ph: ph.reps })
       + f('distance', { unit: dUnit });
@@ -490,6 +500,7 @@ function cueLine(x, chip = '') {
 function renderRounds(sec) {
   if (isAmrap(sec)) return renderAmrap(sec);
   if (isRoundsDisplay(sec)) return renderRoundTicks(sec);
+  if (isLineDisplay(sec)) return renderRoundLines(sec);
 
   const st = S.sections[sec.id];
   const rounds = expandRounds(sec);
@@ -564,7 +575,9 @@ function renderMovement(sec, i, j, m, v, once = false) {
   // A check-only line (display "checklist", or checkOnly) draws no inputs:
   // name, dose, cue and the tick. Its note is the section's one block note.
   const checkOnly = isCheckOnly(sec, m);
+  const noReps = carryHidesReps(m.kind, carryAsksReps(m));
   const fields = checkOnly ? '' : kindFields(m.kind, v, {
+    noReps,
     fid: prop => `rm-${sec.id}-${i}-${j}-${prop}`,
     extra: prop => `data-rm="${ref}" data-prop="${prop}"`,
     label: prop => `${m.movement}, round ${i + 1}, ${prop}`,
@@ -578,7 +591,7 @@ function renderMovement(sec, i, j, m, v, once = false) {
   // sets = N draws ONE row of boxes plus a ×N badge, not N rows: the values
   // are per set and apply to every set, and the line keeps its one tick.
   const sets = movementSets(m);
-  const row = `<div class="mv-fields k-${esc(m.kind)}">${fields}</div>`;
+  const row = `<div class="mv-fields k-${esc(m.kind)}${noReps ? ' no-reps' : ''}">${fields}</div>`;
   const body = checkOnly ? ''
     : sets > 1 ? `<div class="mv-fields-x">${row}<span class="mv-x" aria-label="Each of ${sets} sets">×${sets}</span></div>`
     : row;
@@ -651,6 +664,37 @@ function renderRoundTicks(sec) {
       <div class="rounds-cap">Rounds</div>
       ${rows.join(rest)}
     </div>
+  </div>`;
+}
+
+// roundDisplay "line": the cues once, then one row per round — "Round 3 ·
+// Slam ball slam 20 lb × 6 · Ring row 8" — with one checkbox and no boxes.
+// The whole row is the label, so a tap anywhere on it ticks the round. The
+// tick goes through checkRound like any round tick, so every movement is done
+// and the seeded (prescribed) values are what the result records.
+function renderRoundLines(sec) {
+  const st = S.sections[sec.id];
+  const rounds = expandRounds(sec);
+  const f = sec.format || {};
+  const rest = (f.type === 'for_time' || f.type === 'circuit') && f.restSec > 0
+    ? `<div class="round-rest"><span>Rest ${esc(fmtSpan(f.restSec))}</span></div>` : '';
+  const rows = rounds.map((r, i) => {
+    const done = roundDone(st.rounds[i] || {});
+    const text = roundLineText(r, WOD.units);
+    return `<div class="round line ${done ? 'done' : ''}">
+      <label class="round-line">
+        <span class="dot"></span>
+        <span class="round-line-text"><span class="round-n">Round ${r.n}</span>${text ? ` · ${esc(text)}` : ''}</span>
+        <span class="check">
+          <input type="checkbox" data-round-check="${esc(sec.id)}:${i}" ${done ? 'checked' : ''}
+                 aria-label="Round ${r.n} done">
+        </span>
+      </label>
+    </div>`;
+  });
+  return `${renderCuesOnce(sec)}<div class="rounds rounds-line">
+    <div class="rounds-cap">Rounds</div>
+    ${rows.join(rest)}
   </div>`;
 }
 
@@ -802,7 +846,10 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
   const kind = set.kind || ex.kind || 'weight_reps';
   const dUnit = set.distanceUnit || unitOf('distance');
 
-  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace, loadUnit: ownLoadUnit(set) });
+  // A carry the plan asked no reps of draws load × distance (one decision per
+  // exercise, so its rows stay aligned); see carryAsksReps.
+  const noReps = carryHidesReps(kind, exerciseCarryAsksReps(ex));
+  const mid = kindFields(kind, v, { fid: prop => k + '-' + prop, dUnit, pace: set.pace, loadUnit: ownLoadUnit(set), noReps });
 
   // Exercise `sides`: the inputs hold the per-side prescription; this line
   // under them gives the total — "16 (8/side)". Nothing when sides is absent or 1.
@@ -827,7 +874,7 @@ function renderSet(ex, set, n, reserveDelCol, check, rest) {
     ? `<span class="set-rest" data-rest-at="${v.doneAt}" role="timer" aria-label="Rest since set ${n}">${restText(v.doneAt, Date.now())}</span>`
     : '';
 
-  return `<div class="set k-${kind}${check && v.done ? ' done' : ''}" data-set="${k}">
+  return `<div class="set k-${kind}${noReps ? ' no-reps' : ''}${check && v.done ? ' done' : ''}" data-set="${k}">
     <span class="set-n ${set._added ? 'added' : ''}">Set ${n}${set.loadBwMult != null ? bwChip(set.loadBwMult) : ''}</span>
     ${mid}
     ${del}${tick}${sidesLine}${restLine}
@@ -1316,7 +1363,10 @@ function setValues(ex, set) {
   if (kind === 'weight_reps') return `${v.load || '—'}${lu}×${v.reps || '—'}${side}`;
   if (kind === 'reps')        return `${v.reps || '—'}${side}`;
   if (kind === 'time')        return `${v.duration || '—'}${side}`;
-  if (kind === 'carry')       return `${v.load || '—'}${lu}×${v.reps || '—'} ${v.distance || '—'}${dUnit}${side}`;
+  if (kind === 'carry') {
+    const reps = carryHidesReps(kind, exerciseCarryAsksReps(ex)) ? '' : `×${v.reps || '—'}`;
+    return `${v.load || '—'}${lu}${reps} ${v.distance || '—'}${dUnit}${side}`;
+  }
   if (kind === 'cardio')      return `${v.pace || '—'} pace / ${v.distance || '—'}${dUnit} / ${v.duration || '—'}`;
   return '';
 }
@@ -1392,7 +1442,8 @@ function buildResult() {
         else Object.assign(entry, { load: num(v.load) }, loadUnitResult(set));
       }
       if (exerciseSides(ex)) entry.sides = ex.sides;
-      if (kind === 'weight_reps' || kind === 'reps' || kind === 'carry') entry.reps = num(v.reps);
+      // A carry drawn without a reps box records no reps key: nothing was asked.
+      if (kind === 'weight_reps' || kind === 'reps' || (kind === 'carry' && !carryHidesReps(kind, exerciseCarryAsksReps(ex)))) entry.reps = num(v.reps);
       if (kind === 'carry')  entry.distance = num(v.distance);
       if (kind === 'cardio') { entry.distance = num(v.distance); entry.pace = v.pace || null; }
       if (kind === 'time' || kind === 'cardio') {

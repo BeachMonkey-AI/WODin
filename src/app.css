@@ -274,6 +274,12 @@ h2 {
 .sets.has-check.has-added .set.k-reps,
 .sets.has-check.has-added .set.k-time        { grid-template-columns: 40px minmax(0,1fr) 28px 30px; }
 .sets.has-check.has-added .set.k-cardio      { grid-template-columns: 40px 1.15fr .78fr 1.15fr 28px 30px; }
+/* A carry the plan asked no reps of is load × distance: two equal fields.
+   Same four variants as above (plain, + added ×, + tick, + both). */
+.set.k-carry.no-reps                          { grid-template-columns: 40px 1fr 9px 1fr; }
+.sets.has-added .set.k-carry.no-reps           { grid-template-columns: 40px 1fr 9px 1fr 28px; }
+.sets.has-check .set.k-carry.no-reps           { grid-template-columns: 40px 1fr 9px 1fr 30px; }
+.sets.has-check.has-added .set.k-carry.no-reps { grid-template-columns: 40px 1fr 9px 1fr 28px 30px; }
 /* The 44px hit area, trimmed back to the 30px column like .check elsewhere. */
 .set .check { justify-self: end; margin: -7px -8px -7px -6px; }
 .set.done .set-n { color: var(--dim); }
@@ -329,6 +335,18 @@ h2 {
   pointer-events: none; white-space: nowrap;
 }
 .field.bw input { color: var(--dim); }
+
+/* A long load unit ("lb/hand", "kg/bell"): the right padding above is sized in
+   the input's 16px ch, so seven characters reserved ~83px and left a 94px box
+   no room at all — the prescribed value was in the input, clipped to nothing.
+   Here the unit moves to the top-right corner, small, and the number keeps the
+   box's width minus a few px, so it shows at 320px in the tightest grid. The
+   padding must not depend on --uw. */
+.field.u-stack input { padding: 11px 6px 0 8px; }
+.field.u-stack .unit {
+  top: 3px; right: 6px; translate: none;
+  font-size: 10.5px; line-height: 1.2;
+}
 
 /* Cardio carries three fields on one row, so it buys the space back from chrome. */
 .set.k-cardio .field input { padding-left: 9px; padding-right: calc(var(--uw, 2ch) + 14px); }
@@ -464,8 +482,32 @@ h2 {
 /* layout "flat": one round drawn as a plain list — no round header, no rail. */
 .rounds-flat .round-body { margin: 0; padding-left: 0; border-left: 0; }
 
-/* cues "once": the coaching above the rounds, read-only like a template. */
+/* cues "once": the coaching above the rounds, read-only like a template — but
+   plain lines, not a quote: no rule and no indent, so each name and its cue
+   line up with the section and its movement names. Scoped to .cues-once; the
+   AMRAP and display "rounds" templates keep their rail. */
 .cues-once + .rounds { margin-top: 10px; }
+.cues-once .round.template .round-body { margin-left: 0; padding-left: 0; border-left: 0; }
+
+/* roundDisplay "line": one row per round — "Round 3 · Slam ball slam 20 lb × 6
+   · Ring row 8" — and one tick. The text wraps rather than overflowing, and
+   the whole row is the tick's label. */
+.round.line { border-bottom: 1px solid var(--line-soft); }
+.round.line:last-child { border-bottom: 0; }
+.round-line {
+  display: flex; align-items: center; gap: 10px;
+  min-height: var(--tap);
+  cursor: pointer;
+}
+.round-line-text {
+  flex: 1; min-width: 0;
+  padding: 7px 0;
+  font-size: 14px; line-height: 1.4; color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.round-line .round-n { font-size: 14px; }
+.round.line.done .round-line-text,
+.round.line.done .round-n { color: var(--dim); }
 
 /* Rounds are a tree: round header, then its movements indented under a lime
    rule that starts at the round's dot. A collapsed round is one line. */
@@ -573,6 +615,7 @@ h2 {
 .mv-fields { display: grid; align-items: center; gap: 8px; margin-top: 8px; }
 .mv-fields.k-weight_reps { grid-template-columns: 1.25fr 10px 1fr; }
 .mv-fields.k-carry       { grid-template-columns: 1.05fr 9px .82fr 1fr; }
+.mv-fields.k-carry.no-reps { grid-template-columns: 1fr 9px 1fr; }
 .mv-fields.k-reps,
 .mv-fields.k-time        { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
 .mv-fields.k-cardio      { grid-template-columns: 1.15fr .78fr 1.15fr; }

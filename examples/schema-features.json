@@ -3,9 +3,9 @@
   "workoutId": "2026-12-31-schema-features",
   "date": "2026-12-31",
   "athleteTitle": "Odin's WOD",
-  "title": "Schema features — layout, cues, sides, units, rest, Tabata style",
+  "title": "Schema features — layout, cues, sides, units, rest, Tabata style, round lines",
   "coach": "WODin examples",
-  "coachNote": "One plan that shows every optional field added with the block-cue / flat-list / cues-once set: a flat warm-up checklist, per-side totals, a kg and a per-hand set, rest references, and a Tabata-style intervals block with its cues drawn once.",
+  "coachNote": "One plan that shows every optional field added with the block-cue / flat-list / cues-once set: a flat warm-up checklist, per-side totals, a kg and a per-hand set, rest references, and a Tabata-style intervals block with its cues drawn once and each round as one ticked line.",
   "units": { "load": "lb", "distance": "m" },
   "sections": [
     {
@@ -91,12 +91,13 @@
       "format": { "type": "intervals", "style": "tabata", "rounds": 10, "workSec": 40, "restSec": 20, "score": "none" },
       "cue": "10 rounds, 40s on, 20s off, Tabata style.",
       "cues": "once",
+      "roundDisplay": "line",
       "rounds": [
         {
           "movements": [
-            { "id": "swing", "movement": "Kettlebell swing", "kind": "weight_reps", "load": 24, "loadUnit": "kg", "reps": null, "athleteFills": "reps",
+            { "id": "swing", "movement": "Kettlebell swing", "kind": "weight_reps", "load": 24, "loadUnit": "kg", "reps": 12,
               "tag": "Hinge", "cue": "Snap the hips; bell floats to chest height." },
-            { "id": "burpee", "movement": "Burpee", "kind": "reps", "reps": null, "athleteFills": "reps",
+            { "id": "burpee", "movement": "Burpee", "kind": "reps", "reps": 8,
               "cue": "Step back if the pace drops." }
           ]
         }

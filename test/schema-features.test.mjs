@@ -133,8 +133,13 @@ test('2 flat: a rejected layout draws the usual rounds', async () => {
 
 /* ── 3. cues "once" ─────────────────────────────────────────── */
 
+// The example's conditioning block also draws its rounds as lines
+// (roundDisplay, test/followups.test.mjs); without it the rounds keep their
+// boxes, which is what the cues-once checks below look inside.
+const inputsSec = () => { const { roundDisplay, ...s } = sec('conditioning'); return s; };
+
 test('3 cues once: each cue drawn once, above the rounds; rounds carry none', async () => {
-  const html = sectionHtml((await openPage(plan)).html(), 'Conditioning');
+  const html = sectionHtml((await openPage(wodOf(inputsSec()))).html(), 'Conditioning');
   assert.equal(count(html, 'Snap the hips'), 1);
   assert.equal(count(html, 'Step back if the pace drops'), 1);
   assert.equal(count(html, '<span class="tag">Hinge</span>'), 1);
@@ -147,7 +152,7 @@ test('3 cues once: each cue drawn once, above the rounds; rounds carry none', as
 });
 
 test('3 cues once: without it the cue repeats in the open round, as today', async () => {
-  const { cues, ...plain } = sec('conditioning');
+  const { cues, ...plain } = inputsSec();
   const html = sectionHtml((await openPage(wodOf(plain))).html(), 'Conditioning');
   assert.equal(count(html, 'cues-once'), 0);
   assert.equal(count(html, 'Snap the hips'), 1, 'in the open round');
@@ -156,9 +161,9 @@ test('3 cues once: without it the cue repeats in the open round, as today', asyn
 });
 
 test('3 cues once: result and digest are unchanged', async () => {
-  const { cues, ...plain } = sec('conditioning');
+  const { cues, ...plain } = inputsSec();
   const out = [];
-  for (const s of [sec('conditioning'), plain]) {
+  for (const s of [inputsSec(), plain]) {
     const page = await openPage(wodOf(s));
     page.tick({ roundCheck: 'conditioning:0' }, true);
     out.push([page.digest(), clean(await page.result())]);
@@ -279,7 +284,7 @@ test('5 load unit: an added set keeps the unit of the set it copies', async () =
 });
 
 test('5 load unit: round movements draw and record it too', async () => {
-  const page = await openPage(plan);
+  const page = await openPage(wodOf(inputsSec()));
   assert.match(page.html(), /id="rm-conditioning-0-0-load" value="24" placeholder="kg"/);
   const st = seedSectionState(plan.sections[2]);
   const swing = buildSectionResult(plan.sections[2], st).rounds[0].movements[0];

@@ -147,6 +147,24 @@ To *drive* WODin (write a workout, read a result), read [`AGENT.md`](AGENT.md) i
   `{ done, movements: [] }` (the check rule's movement-less fallback), and the result round
   is `{ done, checkOnly: true }` with no movements. Never fill movements from the Rx; that
   would export values nobody logged. RPE hides by default, as for a checklist.
+- **`roundDisplay: "line"` is one row and one tick per round, and logs the Rx.** `isLineDisplay`
+  / `roundLineText` in format.js; the tick is a plain `data-round-check`, so `checkRound`
+  marks every movement done and the *seeded* (prescribed) values are the record, in the
+  same result shape as the default display. It is not `display: "rounds"`, whose rounds
+  have no movements. It's rejected on amrap and with `display` rounds/checklist or `layout`
+  (validate fails, page draws default rounds), and it always draws the cues-once list.
+- **A carry draws reps only when asked.** `carryAsksReps` means a `reps` key (null
+  included) or `athleteFills: "reps"`, checked per exercise (any set) or per *expanded*
+  round movement (so a round's `reps` counts). Without it the row is `k-carry no-reps`
+  (load × distance) and the result has **no** `reps` key. Every carry in the baseline
+  examples writes reps, so they're unchanged.
+- **Long load units stack (`u-stack`).** `.field input`'s right padding is `--uw` in the
+  input's own 16px `ch`, so "lb/hand" reserved ~83px and clipped a prescribed 70 to
+  nothing in a 94px box (the value was in the DOM the whole time). Units of 4+ chars
+  (only a plan's own `loadPer`) get `u-stack`: the unit moves to the top-right corner and the
+  padding stops using `--uw`. `test/followups.test.mjs` checks the geometry at 320/390px.
+- **The cues-once list is plain lines.** `.cues-once .round.template .round-body` drops
+  the rail and indent; the AMRAP / display "rounds" templates keep theirs.
 - **Round movements are never written to `log`.** `log` stays sets-only (`"exId.setId"`) so
   the complete-not-sparse rule and `asPlanned` keep meaning what they mean. Exercises in a
   formatted section (Murph) still log their sets there as usual.

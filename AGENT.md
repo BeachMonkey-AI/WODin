@@ -200,7 +200,14 @@ It decides which fields get drawn, and it cannot be inferred — a field the ath
 | `reps` | `10 reps` | bodyweight, plyo |
 | `time` | `0:20 mm:ss` | holds, hangs, planks |
 | `cardio` | `2:00 /500m` `500 m` `1:58 mm:ss` | rowing, running, erg |
-| `carry` | `50 lb × 1 reps` `100 ft` | loaded carries |
+| `carry` | `70 lb × 100 ft` (`50 lb × 1 reps` `100 ft` when reps are asked) | loaded carries |
+
+**A carry is load × distance.** Its reps box is drawn only when you ask for reps: write a
+`reps` key on the set or round movement (a number, or `null` for the athlete to fill) or
+`"athleteFills": "reps"`. A round's own `reps` counts as asking. Leave `reps` out and the row
+has two boxes, load and distance, and the result has no `reps` key for it (not `null`:
+nothing was asked). For an exercise the choice is made once: if any set asks, every row
+draws the box.
 
 Never put "Bodyweight" in a movement title. The modifier goes in `cue`.
 
@@ -472,11 +479,49 @@ your plan, not the result. See
 }
 ```
 
+**One line per round: `"roundDisplay": "line"`.** For intervals, circuits, emoms and tabatas
+where the athlete does the prescription as written and only needs to tick each round. Every
+round becomes **one** row with one checkbox and no boxes:
+`Round 3 · Slam ball slam 20 lb × 6 · Ring row 8` (the load's unit is always named, and a
+`sets` / `sides` dose reads as the dose). On a phone a long line wraps instead of being cut off.
+Ticking it completes the round, with every movement done, and the result records the round
+**exactly as the default display does**: each movement with the prescribed load, reps,
+distance, `loadUnit` / `loadPer`, `sets` and `sides`. Unticking undoes it. That is the
+difference from `"display": "rounds"`, whose rounds carry no movements. A line has no room for
+cues, so a line block always lists them once above the rounds, as `"cues": "once"` does
+(writing `cues: "once"` as well is fine). Where it is valid:
+
+- **Yes:** any section with a fixed number of rounds: `rounds[]` on `intervals`, `circuit`,
+  `emom`, `tabata` or `for_time`, or a derived `emom` / `tabata` (exercises + `format.rounds`).
+- **No, `wodin validate` fails:** `amrap` (its rounds are open-ended, drawn once as a read-only
+  template and counted by the score box, so there is no fixed round to tick). It also fails
+  combined with `"display": "rounds"`, `"display": "checklist"` or `"layout": "flat"`, since
+  each of those already decides how the rounds draw. A section with no rounds fails too.
+  When a value is rejected, the page draws the usual rounds.
+- **Warns:** a movement with `athleteFills` or a `loadBwMult` load. The line has no box for
+  it, so a ticked round records that value as `null`.
+
+`"line"` is the only value. Leave the field out for the default.
+
+```json
+{
+  "id": "metcon", "name": "Metcon", "type": "conditioning",
+  "format": { "type": "intervals", "rounds": 10, "workSec": 40, "restSec": 20, "score": "none" },
+  "roundDisplay": "line",
+  "rounds": [{ "movements": [
+    { "movement": "Slam ball slam", "kind": "weight_reps", "load": 20, "reps": 6, "cue": "Slam hard, catch it on the bounce." },
+    { "movement": "Ring row", "kind": "reps", "reps": 8 }
+  ] }]
+}
+```
+
 **The check rule.** In the default display every movement has a checkbox, and so does every
 round. A round is done exactly when all its movements are: ticking the round ticks them all,
 ticking the last movement closes the round, and unticking any one reopens it. The result
 records both, and they always agree. A `"display": "rounds"` block has no movement
 checkboxes: its round checkbox is the only one, and the round's `done` is that tick alone.
+A `"roundDisplay": "line"` block has only the round checkbox too, but it ticks every movement,
+so the result is the same as the default display.
 
 ### Scaling: `optional[]` and `modifiers[]`
 
@@ -576,13 +621,17 @@ and the block stopwatch behave as they always have. See
   "format": { "type": "intervals", "style": "tabata", "rounds": 10, "workSec": 40, "restSec": 20, "score": "none" },
   "cue": "10 rounds, 40s on, 20s off, Tabata style.",
   "cues": "once",
+  "roundDisplay": "line",
   "rounds": [{ "movements": [
     { "movement": "Kettlebell swing", "kind": "weight_reps", "load": 24, "loadUnit": "kg",
-      "reps": null, "athleteFills": "reps", "tag": "Hinge", "cue": "Snap the hips; bell floats to chest height." },
-    { "movement": "Burpee", "kind": "reps", "reps": null, "athleteFills": "reps", "cue": "Step back if the pace drops." }
+      "reps": 12, "tag": "Hinge", "cue": "Snap the hips; bell floats to chest height." },
+    { "movement": "Burpee", "kind": "reps", "reps": 8, "cue": "Step back if the pace drops." }
   ] }]
 }
 ```
+
+Each round of that block draws as one line, `Round 1 · Kettlebell swing 24 kg × 12 · Burpee 8`,
+with the cues listed once above (see `roundDisplay` under Metcon rounds).
 
 ```json
 { "movement": "Bulgarian split squat", "kind": "weight_reps", "sides": 2, "rest": 90,
@@ -632,6 +681,7 @@ Pick by the shape of the work, not its name. Every row is a section of
 | An accessory circuit, not a test | `circuit` + `rounds[]`, no `benchmark` | L · Circuit |
 | A warm-up or cool-down ticked off line by line | `circuit`, `"rounds": 1`, `"display": "checklist"`; `sets` / `sides` for the dose | `lower-b-warmup-checklist.json` |
 | A metcon shown as one Rx, ticked round by round | `for_time` + `rounds[]`, `"display": "rounds"`; section `cue` for your note | `metcon-rounds.json` |
+| Fixed rounds done as written, ticked one line per round (values logged from the Rx) | `"roundDisplay": "line"` on intervals / circuit / emom / tabata / for_time (not amrap) | `schema-features.json` |
 | A one-round warm-up as a plain list; Tabata-style intervals with cues shown once; per-side, kg and per-hand sets; rest references | `"layout": "flat"`, `"cues": "once"`, `format.style`, exercise `sides`, set `loadUnit` / `loadPer`, `rest` | `schema-features.json` |
 **Exercises or rounds?** A list of movements each done for *sets* (or once, in order, like a
 chipper) is `exercises[]`. A short list of movements *repeated as passes* is `rounds[]`.

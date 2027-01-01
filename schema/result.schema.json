@@ -170,7 +170,7 @@
 
     "rounds": {
       "type": "array",
-      "description": "One entry per round performed, in order, matching the plan's rounds expanded (reps and repeat applied). Round done is true exactly when every movement in it is done. A display \"rounds\" block is the exception: it ticks rounds, not movements, so each entry is { done, checkOnly: true } with no movements — done is the athlete's tick, and the prescription is the plan's. Absent for amrap, whose rounds are unbounded — its score carries the count. Round movements are never written to `log`.",
+      "description": "One entry per round performed, in order, matching the plan's rounds expanded (reps and repeat applied). Round done is true exactly when every movement in it is done. A roundDisplay \"line\" block is recorded the same way: its one tick marks every movement done, and the values are the prescribed ones it was drawn with. A display \"rounds\" block is the exception: it ticks rounds, not movements, so each entry is { done, checkOnly: true } with no movements — done is the athlete's tick, and the prescription is the plan's. Absent for amrap, whose rounds are unbounded — its score carries the count. Round movements are never written to `log`.",
       "items": {
         "type": "object",
         "required": ["done"],
@@ -185,7 +185,7 @@
 
     "roundMovement": {
       "type": "object",
-      "description": "One movement in a logged round. Fields follow the movement's kind, as a log entry's do.",
+      "description": "One movement in a logged round. Fields follow the movement's kind, as a log entry's do. A carry the plan asked no reps of (no reps key, no athleteFills \"reps\") has no reps key here.",
       "required": ["movement", "done"],
       "additionalProperties": false,
       "properties": {
@@ -209,7 +209,7 @@
 
     "entry": {
       "type": "object",
-      "description": "One logged set. Which fields are present follows the exercise's kind.",
+      "description": "One logged set. Which fields are present follows the exercise's kind. A carry whose exercise asked no reps (no set writes a reps key or athleteFills \"reps\") has no reps key: it was never asked, so it is absent rather than null.",
       "additionalProperties": false,
       "properties": {
         "reps": { "type": ["number", "null"] },

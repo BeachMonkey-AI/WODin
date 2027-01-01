@@ -108,6 +108,15 @@
           "required": ["format", "rounds"],
           "properties": { "format": { "required": ["type"], "properties": { "type": { "const": "for_time" } } } }
         }
+      }, {
+        "if": { "required": ["roundDisplay"] },
+        "then": {
+          "not": { "required": ["layout"] },
+          "properties": {
+            "display": { "const": "inputs" },
+            "format": { "properties": { "type": { "not": { "const": "amrap" } } } }
+          }
+        }
       }],
       "additionalProperties": false,
       "properties": {
@@ -135,6 +144,10 @@
         "layout": {
           "enum": ["flat"],
           "description": "Optional. \"flat\": draw the section's one round as a plain list of movements — no \"Rounds\" caption, no \"Round 1 / 1 of 1\" header, no round checkbox. Movement checkboxes stay (checklist lines included) and still close the round, so the result is unchanged. Only valid when the rounds expand to exactly one round and the section is not an amrap or display \"rounds\"; anywhere else it fails validation and the page draws the usual rounds. Omit for the default."
+        },
+        "roundDisplay": {
+          "enum": ["line"],
+          "description": "Optional. \"line\": each round is drawn as ONE row with one checkbox and no per-movement boxes — \"Round 3 · Slam ball slam 20 lb × 6 · Ring row 8\" (load units always named; a sets / sides dose reads as the dose). Ticking it completes the round: every movement is marked done and the result records the round exactly as the default display does, each movement with its prescribed load, reps, distance, loadUnit / loadPer, sets and sides. Unticking undoes it. Unlike display \"rounds\", whose result rounds carry no movements. The movements' cues are always listed once above the rounds, as cues \"once\" does. Valid on any section with fixed rounds — rounds[] on intervals, circuit, emom, tabata or for_time, or a derived emom / tabata. It fails validation on an amrap (open-ended rounds, counted by the score box), on a section without rounds, and together with display \"rounds\" / \"checklist\" or layout \"flat\"; a rejected value draws the usual rounds. A movement with athleteFills or loadBwMult has no box here, so a ticked round records that value as null (validate warns). Omit for the default."
         },
         "cues": {
           "enum": ["once"],
@@ -240,7 +253,7 @@
           "type": "boolean",
           "description": "true: draw this line as name, dose, cue and a checkbox — no input boxes; the result records the tick only, with checkOnly: true. false opts a line back into inputs inside a display: \"checklist\" section. Absent: follow the section's display."
         },
-        "reps": { "type": ["integer", "null"], "minimum": 0 },
+        "reps": { "type": ["integer", "null"], "minimum": 0, "description": "On a carry, writing this key (null included) or athleteFills \"reps\" is what draws the reps box; a carry without it is load × distance only, and its result has no reps key. A round's own reps count as writing it." },
         "load": { "type": ["number", "null"], "minimum": 0 },
         "loadType": {
           "enum": ["bodyweight"],
@@ -369,7 +382,7 @@
         "id": { "$ref": "#/$defs/id" },
         "kind": { "$ref": "#/$defs/kind", "description": "Overrides the exercise's kind for this row alone. Rarely needed." },
 
-        "reps": { "type": ["integer", "null"], "minimum": 0 },
+        "reps": { "type": ["integer", "null"], "minimum": 0, "description": "On a carry, writing this key (null included) or athleteFills \"reps\" is what draws the reps box; a carry without it is load × distance only, and its result has no reps key. A round's own reps count as writing it." },
         "load": { "type": ["number", "null"], "minimum": 0 },
         "loadType": {
           "enum": ["bodyweight"],
@@ -429,7 +442,7 @@
 
     "kind": {
       "enum": ["weight_reps", "reps", "time", "cardio", "carry"],
-      "description": "weight_reps: load × reps. reps: reps only. time: a single duration. cardio: pace + distance + time on one row, any two implying the third. carry: load × reps + distance."
+      "description": "weight_reps: load × reps. reps: reps only. time: a single duration. cardio: pace + distance + time on one row, any two implying the third. carry: load × distance, plus a reps box only when the plan asks for reps (a reps key, null included, or athleteFills \"reps\")."
     },
 
     "id": {
