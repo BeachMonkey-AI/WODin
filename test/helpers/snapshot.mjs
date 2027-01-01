@@ -55,9 +55,12 @@ async function capture(plan) {
 
 /** { [example file]: capture } for the given files, deterministically. */
 export async function captureAll(files = BASELINE_EXAMPLES) {
-  const realNow = Date.now, realSet = globalThis.setInterval;
+  const realNow = Date.now, realSet = globalThis.setInterval, realDate = Date.prototype.toLocaleDateString;
   Date.now = () => NOW;
   globalThis.setInterval = () => 0;
+  // The header date is toLocaleDateString(undefined, …): pin the locale so a
+  // runner in another locale draws the same "Sun, Sep 13" the baseline holds.
+  Date.prototype.toLocaleDateString = function (_locale, opts) { return realDate.call(this, 'en-US', opts); };
   try {
     const all = {};
     for (const f of files) all[f] = await capture(load(f));
@@ -65,5 +68,6 @@ export async function captureAll(files = BASELINE_EXAMPLES) {
   } finally {
     Date.now = realNow;
     globalThis.setInterval = realSet;
+    Date.prototype.toLocaleDateString = realDate;
   }
 }
